@@ -4,12 +4,21 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_tokens.dart';
 
 class TasksPlaceholderScreen extends StatelessWidget {
-  const TasksPlaceholderScreen({super.key});
+  const TasksPlaceholderScreen({this.filter, super.key});
+
+  final String? filter;
 
   @override
   Widget build(BuildContext context) {
-    return const _DestinationEmptyState(
-      title: 'Tasks',
+    final title = switch (filter) {
+      'scheduled' => 'Scheduled tasks',
+      'anytime' => 'Anytime tasks',
+      'completed' => 'Completed tasks',
+      _ => 'Tasks',
+    };
+
+    return _DestinationEmptyState(
+      title: title,
       message: 'Task capture and planning will be available in a later slice.',
       icon: Icons.checklist_outlined,
     );
@@ -160,7 +169,7 @@ class _DestinationEmptyState extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: 32, color: AppColors.primary),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.xl),
               Text(
                 title,
                 textAlign: TextAlign.center,

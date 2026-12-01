@@ -18,12 +18,34 @@ Hybrid navigation: bottom navigation below 840 logical pixels and a sidebar on l
 
 Home is an operating surface: what needs attention, today's scheduled and flexible commitments, active goals and systems, and recent observations. It is not a chat transcript and not a single score.
 
-The first Home implementation includes the brand header, a selectable weekly calendar, a daily overview of Scheduled, Anytime, and Completed task counts, and today's activities. The three overview cards use the same neutral styling and show task counts rather than progress percentages. The initial empty shell shows zero for all three counts and does not create sample tasks, goals, observations, notifications, or progress.
+Home follows the Refined Balanced Cobalt composition: brand and account actions, a greeting with the selected date, a seven-day date selector, three daily count surfaces, and today's activities. The date selector uses localized weekday and date labels, distinguishes today from the selected date, and changes weeks through horizontal swipes. Selecting a date updates the Home workspace. It has no calendar button or week arrows; full calendar functionality belongs to Tasks.
 
-The selected day uses the forest-green primary token. Week navigation uses horizontal swipes, and the displayed week heading opens the date picker without separate calendar or arrow controls.
+The three overview cards use the same white surface treatment, show task counts rather than progress percentages, and open their matching task views. Activities has an empty state when no tasks are scheduled; complementary attention, observation, and goal content appears only when records exist. The initial shell shows zero counts and does not create sample tasks, goals, observations, notifications, or progress. Needs Your Input and Notifications have transparent backgrounds and separated tap targets. The profile control uses the portrait exported from Stitch at `Frontend/assets/profile-avatar.png` until live profile data is available. The Stitch source HTML and screenshot are kept in `docs/design/stitch-home.html` and `docs/design/stitch-home.jpg`.
 
-## Initial theme tokens
-The Flutter theme centralizes the proposed forest-green and neutral palette, semantic status colors, spacing scale, and restrained radii in `Frontend/lib/core/theme/`. The palette values are provisional and can be revised in the shared theme without changing individual screens.
+## Theme tokens
+The Flutter theme centralizes the Refined Balanced Cobalt palette, semantic status colors, spacing scale, and radii in `Frontend/lib/core/theme/`.
+
+| Token | Value |
+|---|---|
+| Primary | `#315FEA` |
+| Secondary | `#6284F2` |
+| Selected surface | `#E9EEFF` |
+| Page background | `#F5F7FC` |
+| Card surface | `#FFFFFF` |
+| Border | `#E5E9F1` |
+| Primary text | `#202538` |
+| Supporting text | `#687386` |
+| Disabled | `#A8B0BF` |
+
+| Status | Value |
+|---|---|
+| Success | `#23845B` |
+| Warning | `#D99027` |
+| Error | `#D94B4B` |
+
+Neutral surfaces dominate; cobalt is reserved for actions, current selection, and information. Standard cards use a 16px radius, a subtle neutral border, and low-elevation shadow. Inter remains a typeface candidate and is not yet approved.
+
+Mobile navigation uses a white surface with cobalt active labels and a slim cobalt bar at the top of the selected destination. The selected icon has no background. Expanded layouts use the same four destinations in a sidebar.
 
 ## Implementation rule
 Do not invent a new style for an individual screen. Update tokens or reusable components when a genuine system-level change is needed.

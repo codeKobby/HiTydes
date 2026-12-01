@@ -9,10 +9,10 @@ class AppShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
   static const destinations = <_Destination>[
-    _Destination(label: 'Home', icon: Icons.home_rounded),
-    _Destination(label: 'Tasks', icon: Icons.checklist_rounded),
-    _Destination(label: 'Insights', icon: Icons.insights_rounded),
-    _Destination(label: 'Goals', icon: Icons.flag_rounded),
+    _Destination(label: 'Home', icon: Icons.home_outlined),
+    _Destination(label: 'Tasks', icon: Icons.checklist_outlined),
+    _Destination(label: 'Insights', icon: Icons.insights_outlined),
+    _Destination(label: 'Goals', icon: Icons.flag_outlined),
   ];
 
   void _selectDestination(int index) {
@@ -125,31 +125,64 @@ class _BottomNavigationItem extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadii.input),
             child: SizedBox(
               key: ValueKey('nav-target-${destination.label.toLowerCase()}'),
               height: 76,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+              child: Stack(
+                alignment: Alignment.center,
                 children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOut,
-                    width: 28,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: selected ? AppColors.primary : Colors.transparent,
-                      borderRadius: BorderRadius.circular(2),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: AnimatedContainer(
+                          key: selected
+                              ? const Key('nav-active-indicator')
+                              : null,
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOut,
+                          width: selected ? 32 : 0,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? AppColors.primary
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(
+                              AppRadii.feature,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Icon(destination.icon, size: 30, color: foregroundColor),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    destination.label,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: foregroundColor,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 44,
+                        height: 32,
+                        child: Icon(
+                          destination.icon,
+                          size: 24,
+                          color: foregroundColor,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        destination.label,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: foregroundColor,
+                              fontWeight: selected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
+                      ),
+                    ],
                   ),
                 ],
               ),

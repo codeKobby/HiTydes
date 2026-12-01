@@ -28,7 +28,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/tasks',
                 name: 'tasks',
-                builder: (context, state) => const TasksPlaceholderScreen(),
+                builder: (context, state) => TasksPlaceholderScreen(
+                  filter: state.uri.queryParameters['filter'],
+                ),
               ),
             ],
           ),

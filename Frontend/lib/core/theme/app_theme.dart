@@ -5,16 +5,23 @@ import 'app_tokens.dart';
 abstract final class AppTheme {
   static final ThemeData light = ThemeData(
     useMaterial3: true,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      surface: AppColors.surface,
-      brightness: Brightness.light,
-    ),
+    colorScheme:
+        ColorScheme.fromSeed(
+          seedColor: AppColors.primary,
+          surface: AppColors.surface,
+          brightness: Brightness.light,
+        ).copyWith(
+          primary: AppColors.primary,
+          secondary: AppColors.secondary,
+          onSurface: AppColors.textPrimary,
+          error: AppColors.error,
+        ),
     scaffoldBackgroundColor: AppColors.background,
     dividerColor: AppColors.border,
     cardTheme: CardThemeData(
       color: AppColors.surface,
-      elevation: 0,
+      elevation: 1,
+      shadowColor: AppColors.shadow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadii.surface),
         side: const BorderSide(color: AppColors.border),
@@ -29,7 +36,8 @@ abstract final class AppTheme {
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: AppColors.surface,
       indicatorColor: AppColors.primarySubtle,
-      elevation: 0,
+      elevation: 1,
+      shadowColor: AppColors.shadow,
       height: 76,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
     ),

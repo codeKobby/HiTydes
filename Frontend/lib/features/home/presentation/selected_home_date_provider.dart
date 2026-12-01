@@ -17,10 +17,6 @@ class SelectedHomeDateNotifier extends Notifier<DateTime> {
     state = _dateOnly(state.add(Duration(days: 7 * amount)));
   }
 
-  void goToToday() {
-    state = _dateOnly(DateTime.now());
-  }
-
   static DateTime _dateOnly(DateTime date) =>
       DateTime(date.year, date.month, date.day);
 }

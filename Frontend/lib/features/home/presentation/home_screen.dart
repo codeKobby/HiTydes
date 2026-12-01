@@ -14,6 +14,10 @@ class HomeScreen extends ConsumerWidget {
     final selectedDate = ref.watch(selectedHomeDateProvider);
     final isToday = _isSameDay(selectedDate, DateTime.now());
     final localizations = MaterialLocalizations.of(context);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final horizontalPadding = ((screenWidth - 308) / 2)
+        .clamp(AppSpacing.xxs, AppSpacing.xl)
+        .toDouble();
 
     return Center(
       child: ConstrainedBox(
@@ -22,47 +26,73 @@ class HomeScreen extends ConsumerWidget {
         ),
         child: ListView(
           key: const PageStorageKey<String>('home-scroll'),
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl,
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
             AppSpacing.md,
-            AppSpacing.xl,
+            horizontalPadding,
             AppSpacing.xl,
           ),
           children: [
             const _HomeHeader(),
+            const SizedBox(height: AppSpacing.md),
+            _HomeGreeting(selectedDate: selectedDate),
             const SizedBox(height: AppSpacing.xl),
-            Text(
-              isToday ? 'Today' : localizations.formatFullDate(selectedDate),
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.4,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
             const _WeekCalendar(),
-            const SizedBox(height: AppSpacing.xxl),
-            Text(
-              'Daily overview',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.xl),
             const _DailyOverview(),
             const SizedBox(height: AppSpacing.xxl),
-            Text(
-              isToday
-                  ? "Today's activities"
-                  : 'Activities for ${localizations.formatFullDate(selectedDate)}',
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isToday
+                      ? "Today's activities"
+                      : 'Activities for ${localizations.formatFullDate(selectedDate)}',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                const _ActivitiesEmptyState(),
+              ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            const _ActivitiesEmptyState(),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _HomeGreeting extends StatelessWidget {
+  const _HomeGreeting({required this.selectedDate});
+
+  final DateTime selectedDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _greetingFor(DateTime.now()),
+          key: const Key('home-greeting'),
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          localizations.formatFullDate(selectedDate),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+        ),
+      ],
     );
   }
 }
@@ -77,47 +107,86 @@ class _HomeHeader extends StatelessWidget {
         Text(
           'Hitydes',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: AppColors.primary,
+            color: AppColors.textPrimary,
             fontWeight: FontWeight.w700,
-            fontSize: 26,
+            fontSize: 22,
             letterSpacing: -0.6,
           ),
         ),
         const Spacer(),
-        IconButton(
-          tooltip: 'Notifications',
-          onPressed: () => context.push('/notifications'),
-          iconSize: 30,
-          visualDensity: VisualDensity.standard,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 52, height: 52),
-          color: AppColors.textSecondary,
-          icon: const Icon(Icons.notifications_rounded),
-        ),
-        IconButton.filled(
+        _HeaderAction(
           tooltip: 'Needs your input',
           onPressed: () => context.push('/needs-input'),
-          style: IconButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: AppColors.surface,
-          ),
-          iconSize: 28,
-          visualDensity: VisualDensity.standard,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 52, height: 52),
-          icon: const Icon(Icons.assignment_late_rounded),
+          icon: Icons.help_outline_rounded,
         ),
-        IconButton(
+        const SizedBox(width: AppSpacing.xs),
+        _HeaderAction(
+          tooltip: 'Notifications',
+          onPressed: () => context.push('/notifications'),
+          icon: Icons.notifications_outlined,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        _ProfileAction(
           tooltip: 'Profile',
           onPressed: () => context.push('/profile'),
-          iconSize: 30,
-          visualDensity: VisualDensity.standard,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 52, height: 52),
-          color: AppColors.textPrimary,
-          icon: const Icon(Icons.person_rounded),
         ),
       ],
+    );
+  }
+}
+
+class _HeaderAction extends StatelessWidget {
+  const _HeaderAction({
+    required this.tooltip,
+    required this.onPressed,
+    required this.icon,
+  });
+
+  final String tooltip;
+  final VoidCallback onPressed;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      iconSize: 24,
+      visualDensity: VisualDensity.standard,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      style: IconButton.styleFrom(
+        foregroundColor: AppColors.textSecondary,
+        shape: const CircleBorder(),
+      ),
+      icon: Icon(icon),
+    );
+  }
+}
+
+class _ProfileAction extends StatelessWidget {
+  const _ProfileAction({required this.tooltip, required this.onPressed});
+
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      icon: ClipOval(
+        child: Image.asset(
+          'assets/profile-avatar.png',
+          key: const Key('home-profile-image'),
+          width: 40,
+          height: 40,
+          fit: BoxFit.cover,
+          semanticLabel: 'Profile photo',
+        ),
+      ),
     );
   }
 }
@@ -130,166 +199,39 @@ class _WeekCalendar extends ConsumerWidget {
     final selectedDate = ref.watch(selectedHomeDateProvider);
     final dateController = ref.read(selectedHomeDateProvider.notifier);
     final localizations = MaterialLocalizations.of(context);
-    final weekStart = _startOfWeek(selectedDate);
-    final isToday = _isSameDay(selectedDate, DateTime.now());
+    final weekStart = _startOfWeek(
+      selectedDate,
+      localizations.firstDayOfWeekIndex,
+    );
 
-    Future<void> openDatePicker() async {
-      final date = await showDatePicker(
-        context: context,
-        initialDate: selectedDate,
-        firstDate: DateTime(1900),
-        lastDate: DateTime(2100),
-      );
-      if (date != null) dateController.select(date);
-    }
-
-    return Column(
-      children: [
-        Row(
+    return Semantics(
+      customSemanticsActions: {
+        CustomSemanticsAction(label: 'Previous week'): () =>
+            dateController.shiftWeek(-1),
+        CustomSemanticsAction(label: 'Next week'): () =>
+            dateController.shiftWeek(1),
+      },
+      child: GestureDetector(
+        key: const Key('home-week-days'),
+        onHorizontalDragEnd: (details) {
+          final velocity = details.primaryVelocity;
+          if (velocity == null || velocity == 0) return;
+          dateController.shiftWeek(velocity > 0 ? -1 : 1);
+        },
+        child: Row(
           children: [
-            Expanded(
-              child: Tooltip(
-                message: 'Choose a date',
-                child: TextButton(
-                  key: const Key('open-date-picker'),
-                  onPressed: openDatePicker,
-                  style: TextButton.styleFrom(
-                    alignment: Alignment.centerLeft,
-                    foregroundColor: AppColors.textPrimary,
-                    minimumSize: const Size(0, 48),
-                    padding: EdgeInsets.zero,
+            for (var offset = 0; offset < 7; offset++)
+              Expanded(
+                child: _WeekdayButton(
+                  date: weekStart.add(Duration(days: offset)),
+                  selected: _isSameDay(
+                    weekStart.add(Duration(days: offset)),
+                    selectedDate,
                   ),
-                  child: Text(
-                    'Week of ${localizations.formatMediumDate(weekStart)}',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  onPressed: dateController.select,
                 ),
-              ),
-            ),
-            if (!isToday)
-              TextButton(
-                key: const Key('return-to-today'),
-                onPressed: dateController.goToToday,
-                child: const Text('Today'),
               ),
           ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Semantics(
-          customSemanticsActions: {
-            CustomSemanticsAction(label: 'Previous week'): () =>
-                dateController.shiftWeek(-1),
-            CustomSemanticsAction(label: 'Next week'): () =>
-                dateController.shiftWeek(1),
-          },
-          child: GestureDetector(
-            key: const Key('home-week-days'),
-            onHorizontalDragEnd: (details) {
-              final velocity = details.primaryVelocity;
-              if (velocity == null || velocity == 0) return;
-              dateController.shiftWeek(velocity > 0 ? -1 : 1);
-            },
-            child: Row(
-              children: [
-                for (var offset = 0; offset < 7; offset++)
-                  Expanded(
-                    child: _WeekdayButton(
-                      date: weekStart.add(Duration(days: offset)),
-                      selected: _isSameDay(
-                        weekStart.add(Duration(days: offset)),
-                        selectedDate,
-                      ),
-                      onPressed: dateController.select,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DailyOverview extends StatelessWidget {
-  const _DailyOverview();
-
-  static const _items = [
-    _OverviewItem(label: 'Scheduled', count: 0),
-    _OverviewItem(label: 'Anytime', count: 0),
-    _OverviewItem(label: 'Completed', count: 0),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var index = 0; index < _items.length; index++) ...[
-          if (index > 0) const SizedBox(width: AppSpacing.xs),
-          Expanded(child: _OverviewCard(item: _items[index])),
-        ],
-      ],
-    );
-  }
-}
-
-class _OverviewItem {
-  const _OverviewItem({required this.label, required this.count});
-
-  final String label;
-  final int count;
-}
-
-class _OverviewCard extends StatelessWidget {
-  const _OverviewCard({required this.item});
-
-  final _OverviewItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: '${item.label}, ${item.count} tasks',
-      child: ExcludeSemantics(
-        child: Container(
-          key: ValueKey('overview-${item.label.toLowerCase()}'),
-          constraints: const BoxConstraints(minHeight: 92),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.md,
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadii.surface),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${item.count}',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xxs),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  item.label,
-                  maxLines: 1,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -310,7 +252,10 @@ class _WeekdayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
-    final color = selected ? AppColors.surface : AppColors.textSecondary;
+    final isToday = _isSameDay(date, DateTime.now());
+    final foregroundColor = isToday
+        ? AppColors.primary
+        : AppColors.textSecondary;
 
     return Semantics(
       label: localizations.formatFullDate(date),
@@ -318,34 +263,162 @@ class _WeekdayButton extends StatelessWidget {
       selected: selected,
       child: Material(
         color: selected ? AppColors.primary : Colors.transparent,
-        borderRadius: BorderRadius.circular(AppRadii.control),
+        borderRadius: BorderRadius.circular(AppRadii.input),
         child: InkWell(
           key: ValueKey('home-day-${_dateKey(date)}'),
-          borderRadius: BorderRadius.circular(AppRadii.control),
+          borderRadius: BorderRadius.circular(AppRadii.input),
           onTap: () => onPressed(date),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              vertical: AppSpacing.sm,
-              horizontal: AppSpacing.xxs,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 64),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppSpacing.xs,
+                horizontal: AppSpacing.xxs,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _weekdayShortLabel(date, localizations),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: selected ? Colors.white : foregroundColor,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    '${date.day}',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: selected
+                          ? Colors.white
+                          : isToday
+                          ? AppColors.primary
+                          : AppColors.textPrimary,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Container(
+                    width: 4,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: isToday && !selected
+                          ? AppColors.primary
+                          : Colors.transparent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Column(
-              children: [
-                Text(
-                  _weekdayShortLabel(date, localizations),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w500,
-                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DailyOverview extends StatelessWidget {
+  const _DailyOverview();
+
+  static const _items = [
+    _OverviewItem(label: 'Scheduled', count: 0, filter: 'scheduled'),
+    _OverviewItem(label: 'Anytime', count: 0, filter: 'anytime'),
+    _OverviewItem(label: 'Completed', count: 0, filter: 'completed'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var index = 0; index < _items.length; index++) ...[
+          if (index > 0) const SizedBox(width: AppSpacing.xs),
+          Expanded(child: _OverviewCard(item: _items[index])),
+        ],
+      ],
+    );
+  }
+}
+
+class _OverviewItem {
+  const _OverviewItem({
+    required this.label,
+    required this.count,
+    required this.filter,
+  });
+
+  final String label;
+  final int count;
+  final String filter;
+}
+
+class _OverviewCard extends StatelessWidget {
+  const _OverviewCard({required this.item});
+
+  final _OverviewItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '${item.label}, ${item.count} tasks',
+      button: true,
+      child: ExcludeSemantics(
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadii.surface),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadii.surface),
+            onTap: () => context.go('/tasks?filter=${item.filter}'),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 92),
+              child: Ink(
+                key: ValueKey('overview-${item.label.toLowerCase()}'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.md,
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${date.day}',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: selected ? AppColors.surface : AppColors.textPrimary,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadii.surface),
+                  border: Border.all(color: AppColors.border),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: AppColors.shadow,
+                      blurRadius: 16,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
                 ),
-              ],
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      '${item.count}',
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.4,
+                          ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.center,
+                      child: Text(
+                        item.label,
+                        maxLines: 1,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -359,68 +432,88 @@ class _ActivitiesEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(
-                color: AppColors.primarySubtle,
-                shape: BoxShape.circle,
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadii.surface),
+        border: Border.all(color: AppColors.border),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.shadow,
+            blurRadius: 12,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: AppColors.primarySubtle,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.event_note_outlined,
+                  size: 24,
+                  color: AppColors.primary,
+                ),
               ),
-              alignment: Alignment.center,
-              child: const Icon(
-                Icons.event_note_rounded,
-                size: 28,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Nothing planned yet',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Your day is open',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    "Your day is open. When you have commitments, they'll appear here.",
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Scheduled commitments and flexible tasks for this date will appear here.',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        TextButton.icon(
-          key: const Key('open-tasks-from-empty'),
-          onPressed: () => context.go('/tasks'),
-          icon: const Icon(Icons.checklist_rounded, size: 24),
-          label: const Text('View tasks'),
-        ),
-      ],
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextButton.icon(
+            key: const Key('open-tasks-from-empty'),
+            onPressed: () => context.go('/tasks'),
+            icon: const Icon(Icons.checklist_outlined, size: 20),
+            label: const Text('View tasks'),
+          ),
+        ],
+      ),
     );
   }
 }
-
-DateTime _startOfWeek(DateTime date) =>
-    DateTime(date.year, date.month, date.day - (date.weekday - 1));
 
 bool _isSameDay(DateTime first, DateTime second) =>
     first.year == second.year &&
     first.month == second.month &&
     first.day == second.day;
+
+DateTime _startOfWeek(DateTime date, int firstDayOfWeekIndex) {
+  final firstWeekday = firstDayOfWeekIndex == 0
+      ? DateTime.sunday
+      : firstDayOfWeekIndex;
+  final daysSinceWeekStart = (date.weekday - firstWeekday + 7) % 7;
+  return DateTime(date.year, date.month, date.day - daysSinceWeekStart);
+}
 
 String _dateKey(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-'
@@ -430,4 +523,10 @@ String _dateKey(DateTime date) =>
 String _weekdayShortLabel(DateTime date, MaterialLocalizations localizations) {
   final weekday = localizations.formatFullDate(date).split(',').first.trim();
   return weekday.length <= 3 ? weekday : weekday.substring(0, 3);
+}
+
+String _greetingFor(DateTime date) {
+  if (date.hour < 12) return 'Good morning';
+  if (date.hour < 17) return 'Good afternoon';
+  return 'Good evening';
 }

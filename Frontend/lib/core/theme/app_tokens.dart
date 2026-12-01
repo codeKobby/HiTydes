@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppColors {
-  static const primary = Color(0xFF15724E);
-  static const primarySubtle = Color(0xFFE1F2E7);
-  static const background = Color(0xFFF5F1E7);
-  static const surface = Color(0xFFFFFEFB);
-  static const textPrimary = Color(0xFF202820);
-  static const textSecondary = Color(0xFF52635A);
-  static const border = Color(0xFFDFE7DE);
-  static const success = Color(0xFF4D765D);
-  static const warning = Color(0xFF987A3D);
-  static const error = Color(0xFF9B5151);
-  static const information = Color(0xFF52728A);
+  static const primary = Color(0xFF315FEA);
+  static const secondary = Color(0xFF6284F2);
+  static const primarySubtle = Color(0xFFE9EEFF);
+  static const background = Color(0xFFF5F7FC);
+  static const surface = Color(0xFFFFFFFF);
+  static const textPrimary = Color(0xFF202538);
+  static const textSecondary = Color(0xFF687386);
+  static const disabled = Color(0xFFA8B0BF);
+  static const border = Color(0xFFE5E9F1);
+  static const shadow = Color(0x14202538);
+  static const success = Color(0xFF23845B);
+  static const warning = Color(0xFFD99027);
+  static const error = Color(0xFFD94B4B);
+  static const information = primary;
 }
 
 abstract final class AppSpacing {
@@ -19,15 +22,15 @@ abstract final class AppSpacing {
   static const double xs = 8;
   static const double sm = 12;
   static const double md = 16;
-  static const double lg = 20;
   static const double xl = 24;
   static const double xxl = 32;
-  static const double xxxl = 40;
 }
 
 abstract final class AppRadii {
-  static const double control = 10;
-  static const double surface = 14;
+  static const double control = 8;
+  static const double input = 12;
+  static const double surface = 16;
+  static const double feature = 20;
 }
 
 abstract final class AppBreakpoints {
