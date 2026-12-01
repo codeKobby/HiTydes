@@ -9,26 +9,10 @@ class AppShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
   static const destinations = <_Destination>[
-    _Destination(
-      label: 'Home',
-      icon: Icons.home_outlined,
-      selectedIcon: Icons.home_rounded,
-    ),
-    _Destination(
-      label: 'Tasks',
-      icon: Icons.checklist_outlined,
-      selectedIcon: Icons.checklist_rounded,
-    ),
-    _Destination(
-      label: 'Insights',
-      icon: Icons.insights_outlined,
-      selectedIcon: Icons.insights_rounded,
-    ),
-    _Destination(
-      label: 'Goals',
-      icon: Icons.flag_outlined,
-      selectedIcon: Icons.flag_rounded,
-    ),
+    _Destination(label: 'Home', icon: Icons.home_rounded),
+    _Destination(label: 'Tasks', icon: Icons.checklist_rounded),
+    _Destination(label: 'Insights', icon: Icons.insights_rounded),
+    _Destination(label: 'Goals', icon: Icons.flag_rounded),
   ];
 
   void _selectDestination(int index) {
@@ -61,23 +45,118 @@ class AppShell extends StatelessWidget {
 
         return Scaffold(
           body: SafeArea(child: navigationShell),
-          bottomNavigationBar: NavigationBar(
-            key: const Key('app-bottom-navigation'),
+          bottomNavigationBar: _BottomNavigation(
             selectedIndex: navigationShell.currentIndex,
             onDestinationSelected: _selectDestination,
-            destinations: [
-              for (final destination in destinations)
-                NavigationDestination(
-                  key: ValueKey('nav-${destination.label.toLowerCase()}'),
-                  icon: Icon(destination.icon),
-                  selectedIcon: Icon(destination.selectedIcon),
-                  label: destination.label,
-                  tooltip: destination.label,
-                ),
-            ],
           ),
         );
       },
+    );
+  }
+}
+
+class _BottomNavigation extends StatelessWidget {
+  const _BottomNavigation({
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      key: const Key('app-bottom-navigation'),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 76,
+          child: Row(
+            children: [
+              for (var index = 0; index < AppShell.destinations.length; index++)
+                Expanded(
+                  child: _BottomNavigationItem(
+                    key: ValueKey(
+                      'nav-${AppShell.destinations[index].label.toLowerCase()}',
+                    ),
+                    destination: AppShell.destinations[index],
+                    selected: selectedIndex == index,
+                    onTap: () => onDestinationSelected(index),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomNavigationItem extends StatelessWidget {
+  const _BottomNavigationItem({
+    required this.destination,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final _Destination destination;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final foregroundColor = selected
+        ? AppColors.primary
+        : AppColors.textSecondary;
+
+    return Semantics(
+      label: destination.label,
+      button: true,
+      selected: selected,
+      child: Tooltip(
+        message: destination.label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              key: ValueKey('nav-target-${destination.label.toLowerCase()}'),
+              height: 76,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    width: 28,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: selected ? AppColors.primary : Colors.transparent,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Icon(destination.icon, size: 30, color: foregroundColor),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    destination.label,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: foregroundColor,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -110,6 +189,8 @@ class _Sidebar extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 color: AppColors.primary,
                 fontWeight: FontWeight.w700,
+                fontSize: 26,
+                letterSpacing: -0.6,
               ),
             ),
           ),
@@ -124,7 +205,7 @@ class _Sidebar extends StatelessWidget {
                 for (final destination in AppShell.destinations)
                   NavigationRailDestination(
                     icon: Icon(destination.icon),
-                    selectedIcon: Icon(destination.selectedIcon),
+                    selectedIcon: Icon(destination.icon),
                     label: Text(destination.label),
                   ),
               ],
@@ -137,13 +218,8 @@ class _Sidebar extends StatelessWidget {
 }
 
 class _Destination {
-  const _Destination({
-    required this.label,
-    required this.icon,
-    required this.selectedIcon,
-  });
+  const _Destination({required this.label, required this.icon});
 
   final String label;
   final IconData icon;
-  final IconData selectedIcon;
 }

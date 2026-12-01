@@ -18,7 +18,9 @@ Hybrid navigation: bottom navigation below 840 logical pixels and a sidebar on l
 
 Home is an operating surface: what needs attention, today's scheduled and flexible commitments, active goals and systems, and recent observations. It is not a chat transcript and not a single score.
 
-The first Home implementation includes the brand header, a selectable weekly calendar, and today's activities. Data-dependent summaries stay hidden when there is no data; the initial empty state does not create sample tasks, goals, observations, notifications, or progress.
+The first Home implementation includes the brand header, a selectable weekly calendar, a daily overview of Scheduled, Anytime, and Completed task counts, and today's activities. The three overview cards use the same neutral styling and show task counts rather than progress percentages. The initial empty shell shows zero for all three counts and does not create sample tasks, goals, observations, notifications, or progress.
+
+The selected day uses the forest-green primary token. Week navigation uses horizontal swipes, and the displayed week heading opens the date picker without separate calendar or arrow controls.
 
 ## Initial theme tokens
 The Flutter theme centralizes the proposed forest-green and neutral palette, semantic status colors, spacing scale, and restrained radii in `Frontend/lib/core/theme/`. The palette values are provisional and can be revised in the shared theme without changing individual screens.
