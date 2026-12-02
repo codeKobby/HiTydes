@@ -384,6 +384,39 @@ void main() {
     expect(find.byType(NavigationRail), findsNothing);
   });
 
+  testWidgets('Secondary routes do not show primary navigation', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+
+    final router = GoRouter.of(
+      tester.element(find.byKey(const Key('home-greeting'))),
+    );
+
+    router.go('/tasks/calendar');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('task-calendar-title')), findsOneWidget);
+    expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
+
+    router.go('/notifications');
+    await tester.pumpAndSettle();
+    expect(find.text('You have no notifications.'), findsOneWidget);
+    expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
+
+    router.go('/needs-input');
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing needs your input right now.'), findsOneWidget);
+    expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
+
+    router.go('/settings/profile');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Profile details will be available in a later slice.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
+  });
+
   testWidgets('Bottom navigation marks the active destination with a top bar', (
     tester,
   ) async {
