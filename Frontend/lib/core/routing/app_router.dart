@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/placeholders/presentation/placeholder_screens.dart';
+import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/tasks/presentation/task_calendar_screen.dart';
+import '../../features/tasks/presentation/tasks_screen.dart';
 import '../navigation/app_shell.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -28,8 +31,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/tasks',
                 name: 'tasks',
-                builder: (context, state) => TasksPlaceholderScreen(
+                builder: (context, state) => TasksScreen(
                   filter: state.uri.queryParameters['filter'],
+                  date: state.uri.queryParameters['date'],
                 ),
               ),
             ],
@@ -56,7 +60,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/settings',
+                name: 'settings',
+                builder: (context, state) => const SettingsScreen(),
+              ),
+            ],
+          ),
         ],
+      ),
+      GoRoute(
+        path: '/tasks/calendar',
+        name: 'tasks-calendar',
+        builder: (context, state) =>
+            TaskCalendarScreen(date: state.uri.queryParameters['date']),
       ),
       GoRoute(
         path: '/notifications',
@@ -77,11 +96,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: '/profile',
-        name: 'profile',
+        path: '/settings/profile',
+        name: 'settings-profile',
         builder: (context, state) => const UtilityPlaceholderScreen(
           title: 'Profile',
-          message: 'Profile settings will be available in a later slice.',
+          message: 'Profile details will be available in a later slice.',
           icon: Icons.person_outline,
         ),
       ),

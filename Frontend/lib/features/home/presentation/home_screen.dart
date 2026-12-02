@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../tasks/presentation/tasks_controller.dart';
 import 'selected_home_date_provider.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -54,7 +55,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                const _ActivitiesEmptyState(),
+                _DailyActivities(selectedDate: selectedDate),
               ],
             ),
           ],
@@ -125,11 +126,6 @@ class _HomeHeader extends StatelessWidget {
           onPressed: () => context.push('/notifications'),
           icon: Icons.notifications_outlined,
         ),
-        const SizedBox(width: AppSpacing.xs),
-        _ProfileAction(
-          tooltip: 'Profile',
-          onPressed: () => context.push('/profile'),
-        ),
       ],
     );
   }
@@ -160,33 +156,6 @@ class _HeaderAction extends StatelessWidget {
         shape: const CircleBorder(),
       ),
       icon: Icon(icon),
-    );
-  }
-}
-
-class _ProfileAction extends StatelessWidget {
-  const _ProfileAction({required this.tooltip, required this.onPressed});
-
-  final String tooltip;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-      icon: ClipOval(
-        child: Image.asset(
-          'assets/profile-avatar.png',
-          key: const Key('home-profile-image'),
-          width: 40,
-          height: 40,
-          fit: BoxFit.cover,
-          semanticLabel: 'Profile photo',
-        ),
-      ),
     );
   }
 }
@@ -318,23 +287,51 @@ class _WeekdayButton extends StatelessWidget {
   }
 }
 
-class _DailyOverview extends StatelessWidget {
+class _DailyOverview extends ConsumerWidget {
   const _DailyOverview();
 
-  static const _items = [
-    _OverviewItem(label: 'Scheduled', count: 0, filter: 'scheduled'),
-    _OverviewItem(label: 'Anytime', count: 0, filter: 'anytime'),
-    _OverviewItem(label: 'Completed', count: 0, filter: 'completed'),
-  ];
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tasks = ref.watch(tasksProvider);
+    final selectedDate = ref.watch(selectedHomeDateProvider);
+    final items = [
+      _OverviewItem(
+        label: 'Scheduled',
+        count: tasks
+            .where(
+              (task) =>
+                  !task.isCompleted &&
+                  task.scheduledAt != null &&
+                  _isSameDay(task.scheduledAt!, selectedDate),
+            )
+            .length,
+        filter: 'scheduled',
+      ),
+      _OverviewItem(
+        label: 'Anytime',
+        count: tasks
+            .where((task) => !task.isCompleted && task.scheduledAt == null)
+            .length,
+        filter: 'anytime',
+      ),
+      _OverviewItem(
+        label: 'Completed',
+        count: tasks.where((task) => task.isCompleted).length,
+        filter: 'completed',
+      ),
+    ];
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (var index = 0; index < _items.length; index++) ...[
+        for (var index = 0; index < items.length; index++) ...[
           if (index > 0) const SizedBox(width: AppSpacing.xs),
-          Expanded(child: _OverviewCard(item: _items[index])),
+          Expanded(
+            child: _OverviewCard(
+              item: items[index],
+              selectedDate: selectedDate,
+            ),
+          ),
         ],
       ],
     );
@@ -354,9 +351,10 @@ class _OverviewItem {
 }
 
 class _OverviewCard extends StatelessWidget {
-  const _OverviewCard({required this.item});
+  const _OverviewCard({required this.item, required this.selectedDate});
 
   final _OverviewItem item;
+  final DateTime selectedDate;
 
   @override
   Widget build(BuildContext context) {
@@ -369,7 +367,9 @@ class _OverviewCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadii.surface),
           child: InkWell(
             borderRadius: BorderRadius.circular(AppRadii.surface),
-            onTap: () => context.go('/tasks?filter=${item.filter}'),
+            onTap: () => context.go(
+              '/tasks?filter=${item.filter}&date=${_dateKey(selectedDate)}',
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 92),
               child: Ink(
@@ -423,6 +423,125 @@ class _OverviewCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DailyActivities extends ConsumerWidget {
+  const _DailyActivities({required this.selectedDate});
+
+  final DateTime selectedDate;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tasks = ref.watch(tasksProvider).where((task) => !task.isCompleted);
+    final scheduled =
+        tasks
+            .where(
+              (task) =>
+                  task.scheduledAt != null &&
+                  _isSameDay(task.scheduledAt!, selectedDate),
+            )
+            .toList()
+          ..sort(
+            (first, second) =>
+                first.scheduledAt!.compareTo(second.scheduledAt!),
+          );
+    final anytime = tasks.where((task) => task.scheduledAt == null).toList();
+
+    if (scheduled.isEmpty && anytime.isEmpty) {
+      return const _ActivitiesEmptyState();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (scheduled.isNotEmpty) ...[
+          _ActivityGroup(label: 'Scheduled', tasks: scheduled),
+        ],
+        if (scheduled.isNotEmpty && anytime.isNotEmpty)
+          const SizedBox(height: AppSpacing.md),
+        if (anytime.isNotEmpty)
+          _ActivityGroup(label: 'Anytime', tasks: anytime),
+      ],
+    );
+  }
+}
+
+class _ActivityGroup extends StatelessWidget {
+  const _ActivityGroup({required this.label, required this.tasks});
+
+  final String label;
+  final List<TaskItem> tasks;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        for (final task in tasks) _ActivityTaskRow(task: task),
+      ],
+    );
+  }
+}
+
+class _ActivityTaskRow extends ConsumerWidget {
+  const _ActivityTaskRow({required this.task});
+
+  final TaskItem task;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheduledAt = task.scheduledAt;
+    final subtitle = scheduledAt == null
+        ? 'Flexible'
+        : MaterialLocalizations.of(
+            context,
+          ).formatTimeOfDay(TimeOfDay.fromDateTime(scheduledAt));
+
+    return Row(
+      children: [
+        Checkbox(
+          key: ValueKey('home-task-checkbox-${task.id}'),
+          value: task.isCompleted,
+          onChanged: (value) => ref
+              .read(tasksProvider.notifier)
+              .setCompleted(task.id, value ?? false),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  task.title,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  subtitle,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,0 +1,909 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/theme/app_tokens.dart';
+import 'task_date_format.dart';
+import 'tasks_controller.dart';
+
+class TasksScreen extends ConsumerStatefulWidget {
+  const TasksScreen({this.filter, this.date, super.key});
+
+  final String? filter;
+  final String? date;
+
+  @override
+  ConsumerState<TasksScreen> createState() => _TasksScreenState();
+}
+
+class _TasksScreenState extends ConsumerState<TasksScreen> {
+  late TaskFilter _filter;
+  late DateTime _selectedDate;
+  _TaskSort _sort = _TaskSort.time;
+  String _searchQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _filter = TaskFilter.fromQuery(widget.filter);
+    _selectedDate = _parseDate(widget.date) ?? _dateOnly(DateTime.now());
+  }
+
+  @override
+  void didUpdateWidget(covariant TasksScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.filter != widget.filter || oldWidget.date != widget.date) {
+      _filter = TaskFilter.fromQuery(widget.filter);
+      _selectedDate = _parseDate(widget.date) ?? _dateOnly(DateTime.now());
+    }
+  }
+
+  Future<void> _editTask([TaskItem? task]) async {
+    final draft = await showDialog<_TaskDraft>(
+      context: context,
+      builder: (context) => _TaskEditorDialog(task: task),
+    );
+    if (draft == null || !mounted) return;
+
+    final controller = ref.read(tasksProvider.notifier);
+    if (task == null) {
+      controller.add(title: draft.title, scheduledAt: draft.scheduledAt);
+    } else {
+      controller.update(
+        task.id,
+        title: draft.title,
+        scheduledAt: draft.scheduledAt,
+      );
+    }
+
+    setState(() {
+      _filter = task?.isCompleted == true
+          ? TaskFilter.completed
+          : TaskFilter.all;
+      if (draft.scheduledAt != null) {
+        _selectedDate = _dateOnly(draft.scheduledAt!);
+      }
+    });
+    _syncRoute();
+  }
+
+  Future<void> _deleteTask(TaskItem task) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete task?'),
+        content: Text('“${task.title}” will be removed from this session.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (shouldDelete == true && mounted) {
+      ref.read(tasksProvider.notifier).remove(task.id);
+    }
+  }
+
+  void _selectFilter(TaskFilter filter) {
+    setState(() => _filter = filter);
+    _syncRoute();
+  }
+
+  void _syncRoute() {
+    context.go('/tasks?filter=${_filter.name}&date=${_dateKey(_selectedDate)}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tasks = ref.watch(tasksProvider);
+    final matchingTasks = _matchingTasks(tasks);
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(right: AppSpacing.md),
+        child: SizedBox(
+          width: 64,
+          height: 64,
+          child: FloatingActionButton(
+            key: const Key('add-task-fab'),
+            tooltip: 'Add task',
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            elevation: 4,
+            shape: const CircleBorder(),
+            onPressed: () => _editTask(),
+            child: const Icon(Icons.add, size: 30),
+          ),
+        ),
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppBreakpoints.contentMaxWidth,
+          ),
+          child: SingleChildScrollView(
+            key: const PageStorageKey<String>('tasks-scroll'),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.md,
+              AppSpacing.xl,
+              112,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _TasksHeader(
+                  onCalendar: () => context.push(
+                    '/tasks/calendar?date=${_dateKey(_selectedDate)}',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _TaskSearchField(
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _TaskFilters(
+                  selected: _filter,
+                  counts: _filterCounts(tasks),
+                  onSelected: _selectFilter,
+                  sort: _sort,
+                  onSortChanged: (sort) => setState(() => _sort = sort),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                _TaskListPanel(
+                  tasks: matchingTasks,
+                  filter: _filter,
+                  selectedDate: _selectedDate,
+                  onEdit: _editTask,
+                  onDelete: _deleteTask,
+                  onCompletionChanged: (task, value) => ref
+                      .read(tasksProvider.notifier)
+                      .setCompleted(task.id, value),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<TaskItem> _matchingTasks(List<TaskItem> tasks) {
+    final query = _searchQuery.trim().toLowerCase();
+    final matching = tasks.where((task) {
+      if (query.isNotEmpty && !task.title.toLowerCase().contains(query)) {
+        return false;
+      }
+
+      return switch (_filter) {
+        TaskFilter.all =>
+          !task.isCompleted &&
+              (task.scheduledAt == null ||
+                  _isSameDay(task.scheduledAt!, _selectedDate)),
+        TaskFilter.scheduled =>
+          !task.isCompleted &&
+              task.scheduledAt != null &&
+              _isSameDay(task.scheduledAt!, _selectedDate),
+        TaskFilter.anytime => !task.isCompleted && task.scheduledAt == null,
+        TaskFilter.completed => task.isCompleted,
+      };
+    }).toList();
+
+    matching.sort((first, second) {
+      if (_sort == _TaskSort.name) {
+        return first.title.toLowerCase().compareTo(second.title.toLowerCase());
+      }
+
+      final firstTime = first.scheduledAt;
+      final secondTime = second.scheduledAt;
+      if (firstTime == null) return secondTime == null ? 0 : 1;
+      if (secondTime == null) return -1;
+      return firstTime.compareTo(secondTime);
+    });
+    return matching;
+  }
+
+  Map<TaskFilter, int> _filterCounts(List<TaskItem> tasks) {
+    final active = tasks.where((task) => !task.isCompleted);
+    final anytime = active.where((task) => task.scheduledAt == null).length;
+    final scheduled = active
+        .where(
+          (task) =>
+              task.scheduledAt != null &&
+              _isSameDay(task.scheduledAt!, _selectedDate),
+        )
+        .length;
+    return {
+      TaskFilter.all: anytime + scheduled,
+      TaskFilter.scheduled: scheduled,
+      TaskFilter.anytime: anytime,
+      TaskFilter.completed: tasks.where((task) => task.isCompleted).length,
+    };
+  }
+}
+
+class _TasksHeader extends StatelessWidget {
+  const _TasksHeader({required this.onCalendar});
+
+  final VoidCallback onCalendar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            'My Tasks',
+            key: const Key('tasks-title'),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+            ),
+          ),
+        ),
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: IconButton(
+            key: const Key('open-task-calendar'),
+            tooltip: 'Calendar',
+            onPressed: onCalendar,
+            icon: const Icon(Icons.calendar_month_outlined),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TaskFilters extends StatelessWidget {
+  const _TaskFilters({
+    required this.selected,
+    required this.counts,
+    required this.onSelected,
+    required this.sort,
+    required this.onSortChanged,
+  });
+
+  final TaskFilter selected;
+  final Map<TaskFilter, int> counts;
+  final ValueChanged<TaskFilter> onSelected;
+  final _TaskSort sort;
+  final ValueChanged<_TaskSort> onSortChanged;
+
+  static const _filters = [
+    TaskFilter.all,
+    TaskFilter.scheduled,
+    TaskFilter.anytime,
+    TaskFilter.completed,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        PopupMenuButton<TaskFilter>(
+          key: const Key('task-view-filter'),
+          tooltip: 'Choose task view',
+          onSelected: onSelected,
+          itemBuilder: (context) => [
+            for (final filter in _filters)
+              PopupMenuItem(
+                value: filter,
+                child: Row(
+                  children: [
+                    Expanded(child: Text(_filterLabel(filter))),
+                    Text('${counts[filter] ?? 0}'),
+                  ],
+                ),
+              ),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(AppRadii.feature),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _filterLabel(selected),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Container(
+                  constraints: const BoxConstraints(
+                    minWidth: 22,
+                    minHeight: 22,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySubtle,
+                    borderRadius: BorderRadius.circular(AppRadii.feature),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '${counts[selected] ?? 0}',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xxs),
+                const Icon(
+                  Icons.keyboard_arrow_down,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Spacer(),
+        PopupMenuButton<_TaskSort>(
+          key: const Key('task-sort-menu'),
+          tooltip: 'Sort tasks',
+          onSelected: onSortChanged,
+          itemBuilder: (context) => [
+            for (final option in _TaskSort.values)
+              PopupMenuItem(value: option, child: Text(_sortLabel(option))),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(AppRadii.feature),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.sort_rounded,
+                  size: 18,
+                  color: AppColors.textSecondary,
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  _sortLabel(sort),
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TaskSearchField extends StatelessWidget {
+  const _TaskSearchField({required this.onChanged});
+
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      key: const Key('task-search'),
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'Search tasks...',
+        prefixIcon: const Icon(Icons.search),
+        filled: true,
+        fillColor: AppColors.surface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadii.input),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadii.input),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+      ),
+    );
+  }
+}
+
+class _TaskListPanel extends StatelessWidget {
+  const _TaskListPanel({
+    required this.tasks,
+    required this.filter,
+    required this.selectedDate,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onCompletionChanged,
+  });
+
+  final List<TaskItem> tasks;
+  final TaskFilter filter;
+  final DateTime selectedDate;
+  final ValueChanged<TaskItem> onEdit;
+  final ValueChanged<TaskItem> onDelete;
+  final void Function(TaskItem, bool) onCompletionChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
+    final dateLabel = switch (filter) {
+      TaskFilter.all ||
+      TaskFilter.scheduled => formatTaskDateLabel(selectedDate, localizations),
+      TaskFilter.anytime => 'Anytime tasks',
+      TaskFilter.completed => 'Completed tasks',
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          dateLabel,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (tasks.isEmpty)
+          _TasksEmptyState(filter: filter)
+        else
+          Container(
+            key: const Key('tasks-list-card'),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadii.surface),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              children: [
+                for (var index = 0; index < tasks.length; index++)
+                  _TaskRow(
+                    task: tasks[index],
+                    selectedDate: selectedDate,
+                    isLast: index == tasks.length - 1,
+                    onEdit: () => onEdit(tasks[index]),
+                    onDelete: () => onDelete(tasks[index]),
+                    onCompletionChanged: (value) =>
+                        onCompletionChanged(tasks[index], value),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _TaskRow extends StatelessWidget {
+  const _TaskRow({
+    required this.task,
+    required this.selectedDate,
+    required this.isLast,
+    required this.onEdit,
+    required this.onDelete,
+    required this.onCompletionChanged,
+  });
+
+  final TaskItem task;
+  final DateTime selectedDate;
+  final bool isLast;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final ValueChanged<bool> onCompletionChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheduledAt = task.scheduledAt;
+    final localizations = MaterialLocalizations.of(context);
+    final scheduleLabel = scheduledAt == null
+        ? 'Unscheduled'
+        : _isSameDay(scheduledAt, selectedDate)
+        ? localizations.formatTimeOfDay(TimeOfDay.fromDateTime(scheduledAt))
+        : '${localizations.formatMediumDate(scheduledAt)} · '
+              '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(scheduledAt))}';
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.sm,
+            AppSpacing.sm,
+            AppSpacing.xs,
+            AppSpacing.sm,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Checkbox(
+                key: ValueKey('task-checkbox-${task.id}'),
+                value: task.isCompleted,
+                activeColor: AppColors.primary,
+                shape: const CircleBorder(),
+                side: const BorderSide(color: AppColors.primary, width: 1.6),
+                onChanged: (value) => onCompletionChanged(value ?? false),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        _TaskScheduleBadge(
+                          label: scheduleLabel,
+                          scheduled: scheduledAt != null,
+                        ),
+                        const Spacer(),
+                        PopupMenuButton<String>(
+                          tooltip: 'Task actions',
+                          icon: const Icon(Icons.more_vert),
+                          iconSize: 20,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 40,
+                            height: 40,
+                          ),
+                          onSelected: (value) {
+                            if (value == 'edit') onEdit();
+                            if (value == 'delete') onDelete();
+                          },
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(value: 'edit', child: Text('Edit')),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Delete'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(AppRadii.control),
+                      onTap: onEdit,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xxs,
+                        ),
+                        child: Text(
+                          task.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                color: task.isCompleted
+                                    ? AppColors.textSecondary
+                                    : AppColors.textPrimary,
+                                decoration: task.isCompleted
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (!isLast) const Divider(height: 1, indent: 64),
+      ],
+    );
+  }
+}
+
+class _TaskScheduleBadge extends StatelessWidget {
+  const _TaskScheduleBadge({required this.label, required this.scheduled});
+
+  final String label;
+  final bool scheduled;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = scheduled ? AppColors.primary : AppColors.textSecondary;
+    final background = scheduled
+        ? AppColors.primarySubtle
+        : AppColors.background;
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: 28),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppRadii.feature),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: foreground,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _TasksEmptyState extends StatelessWidget {
+  const _TasksEmptyState({required this.filter});
+
+  final TaskFilter filter;
+
+  @override
+  Widget build(BuildContext context) {
+    final (title, message) = switch (filter) {
+      TaskFilter.all => (
+        'No tasks for this date',
+        'Scheduled commitments and flexible tasks will appear here.',
+      ),
+      TaskFilter.scheduled => (
+        'Nothing scheduled',
+        'Tasks with a date and time will appear here.',
+      ),
+      TaskFilter.anytime => (
+        'No flexible tasks',
+        'Tasks without a scheduled time will appear here.',
+      ),
+      TaskFilter.completed => (
+        'No completed tasks yet',
+        'Completed tasks will be collected here.',
+      ),
+    };
+
+    return Container(
+      key: const Key('tasks-empty-state'),
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadii.surface),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.checklist_outlined,
+            size: 30,
+            color: AppColors.textSecondary,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _TaskSort { time, name }
+
+enum _TaskKind { anytime, scheduled }
+
+class _TaskDraft {
+  const _TaskDraft({required this.title, required this.scheduledAt});
+
+  final String title;
+  final DateTime? scheduledAt;
+}
+
+class _TaskEditorDialog extends StatefulWidget {
+  const _TaskEditorDialog({this.task});
+
+  final TaskItem? task;
+
+  @override
+  State<_TaskEditorDialog> createState() => _TaskEditorDialogState();
+}
+
+class _TaskEditorDialogState extends State<_TaskEditorDialog> {
+  late final TextEditingController _titleController;
+  late _TaskKind _kind;
+  DateTime? _scheduledAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.task?.title ?? '');
+    _scheduledAt = widget.task?.scheduledAt;
+    _kind = _scheduledAt == null ? _TaskKind.anytime : _TaskKind.scheduled;
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _chooseDateTime() async {
+    final initial = _scheduledAt ?? DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (date == null || !mounted) return;
+
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (time == null || !mounted) return;
+
+    setState(() {
+      _scheduledAt = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
+    final canSave =
+        _titleController.text.trim().isNotEmpty &&
+        (_kind == _TaskKind.anytime || _scheduledAt != null);
+
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      title: Text(widget.task == null ? 'New task' : 'Edit task'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const Key('new-task-title'),
+                controller: _titleController,
+                autofocus: true,
+                maxLength: 120,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.done,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  labelText: 'Task name',
+                  hintText: 'What needs doing?',
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SegmentedButton<_TaskKind>(
+                segments: const [
+                  ButtonSegment(
+                    value: _TaskKind.anytime,
+                    label: Text('Anytime'),
+                  ),
+                  ButtonSegment(
+                    value: _TaskKind.scheduled,
+                    label: Text('Schedule'),
+                  ),
+                ],
+                selected: {_kind},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) => setState(() {
+                  _kind = selection.single;
+                }),
+              ),
+              if (_kind == _TaskKind.scheduled) ...[
+                const SizedBox(height: AppSpacing.md),
+                OutlinedButton.icon(
+                  key: const Key('choose-task-time'),
+                  onPressed: _chooseDateTime,
+                  icon: const Icon(Icons.event_outlined),
+                  label: Text(
+                    _scheduledAt == null
+                        ? 'Choose date and time'
+                        : '${localizations.formatMediumDate(_scheduledAt!)} · '
+                              '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(_scheduledAt!))}',
+                  ),
+                ),
+                if (_scheduledAt == null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Scheduled tasks need a date and time.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('save-task'),
+          onPressed: canSave
+              ? () => Navigator.pop(
+                  context,
+                  _TaskDraft(
+                    title: _titleController.text.trim(),
+                    scheduledAt: _kind == _TaskKind.scheduled
+                        ? _scheduledAt
+                        : null,
+                  ),
+                )
+              : null,
+          child: const Text('Save task'),
+        ),
+      ],
+    );
+  }
+}
+
+String _filterLabel(TaskFilter filter) => switch (filter) {
+  TaskFilter.all => 'Today',
+  TaskFilter.scheduled => 'Scheduled',
+  TaskFilter.anytime => 'Anytime',
+  TaskFilter.completed => 'Completed',
+};
+
+String _sortLabel(_TaskSort sort) => switch (sort) {
+  _TaskSort.time => 'Time',
+  _TaskSort.name => 'Name',
+};
+
+bool _isSameDay(DateTime first, DateTime second) =>
+    first.year == second.year &&
+    first.month == second.month &&
+    first.day == second.day;
+
+DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
+
+DateTime? _parseDate(String? value) {
+  final parsed = value == null ? null : DateTime.tryParse(value);
+  return parsed == null ? null : _dateOnly(parsed);
+}
+
+String _dateKey(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';

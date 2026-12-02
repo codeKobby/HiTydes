@@ -14,13 +14,13 @@ Professional, calm, clear, minimal, and information-rich without visual noise. T
 - Avoid using a single productivity score or completion percentage as the dominant representation of personal development.
 
 ## Navigation direction
-Hybrid navigation: bottom navigation below 840 logical pixels and a sidebar on larger windows. The four primary destinations are Home, Tasks, Insights, and Goals. Goals contains Overview, Goals, and Systems; Systems is not a separate primary destination. Journal should be accessible through a dedicated action or relevant workflow. Profile, settings, and Personal Data & Understanding live under account controls.
+Hybrid navigation: bottom navigation below 840 logical pixels and a sidebar on larger windows. The five primary destinations are Home, Tasks, Insights, Goals, and Settings, in that order. Goals contains Overview, Goals, and Systems; Systems is not a separate primary destination. Profile and account preferences live inside Settings. Journal should be accessible through a dedicated action or relevant workflow. Personal Data & Understanding lives under account controls in Settings.
 
 Home is an operating surface: what needs attention, today's scheduled and flexible commitments, active goals and systems, and recent observations. It is not a chat transcript and not a single score.
 
-Home follows the Refined Balanced Cobalt composition: brand and account actions, a greeting with the selected date, a seven-day date selector, three daily count surfaces, and today's activities. The date selector uses localized weekday and date labels, distinguishes today from the selected date, and changes weeks through horizontal swipes. Selecting a date updates the Home workspace. It has no calendar button or week arrows; full calendar functionality belongs to Tasks.
+Home follows the Refined Balanced Cobalt composition: brand and utility actions, a greeting with the selected date, a seven-day date selector, three daily count surfaces, and today's activities. The date selector uses localized weekday and date labels, distinguishes today from the selected date, and changes weeks through horizontal swipes. Selecting a date updates the Home workspace. It has no profile control, calendar button, or week arrows; full calendar functionality belongs to Tasks and profile access belongs to Settings.
 
-The three overview cards use the same white surface treatment, show task counts rather than progress percentages, and open their matching task views. Activities has an empty state when no tasks are scheduled; complementary attention, observation, and goal content appears only when records exist. The initial shell shows zero counts and does not create sample tasks, goals, observations, notifications, or progress. Needs Your Input and Notifications have transparent backgrounds and separated tap targets. The profile control uses the portrait exported from Stitch at `Frontend/assets/profile-avatar.png` until live profile data is available. The Stitch source HTML and screenshot are kept in `docs/design/stitch-home.html` and `docs/design/stitch-home.jpg`.
+The three overview cards use the same white surface treatment, show task counts rather than progress percentages, and open their matching task views. Activities has an empty state when no tasks are scheduled; complementary attention, observation, and goal content appears only when records exist. The initial shell shows zero counts and does not create sample tasks, goals, observations, notifications, or progress. Needs Your Input and Notifications have transparent backgrounds and separated tap targets. The Settings profile entry uses the portrait exported from Stitch at `Frontend/assets/profile-avatar.png` until live profile data is available. Stitch source HTML and screenshots are kept in `docs/design/stitch-home.html`, `docs/design/stitch-home.jpg`, `docs/design/stitch-tasks.html`, and `docs/design/stitch-tasks.jpg`.
 
 ## Theme tokens
 The Flutter theme centralizes the Refined Balanced Cobalt palette, semantic status colors, spacing scale, and radii in `Frontend/lib/core/theme/`.
@@ -45,7 +45,9 @@ The Flutter theme centralizes the Refined Balanced Cobalt palette, semantic stat
 
 Neutral surfaces dominate; cobalt is reserved for actions, current selection, and information. Standard cards use a 16px radius, a subtle neutral border, and low-elevation shadow. Inter remains a typeface candidate and is not yet approved.
 
-Mobile navigation uses a white surface with cobalt active labels and a slim cobalt bar at the top of the selected destination. The selected icon has no background. Expanded layouts use the same four destinations in a sidebar.
+Mobile navigation uses a white surface with cobalt active labels and a slim cobalt bar at the top of the selected destination. The selected icon has no background. Expanded layouts use the same five destinations in a sidebar.
+
+The bottom navigation and sidebar belong to the five primary destinations. Inner pages opened from those destinations, such as the task calendar, are pushed above the shell and do not show primary navigation.
 
 ## Implementation rule
 Do not invent a new style for an individual screen. Update tokens or reusable components when a genuine system-level change is needed.

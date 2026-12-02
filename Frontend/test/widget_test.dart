@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hitydes/app.dart';
+import 'package:hitydes/core/navigation/app_shell.dart';
 import 'package:hitydes/core/theme/app_tokens.dart';
 import 'package:hitydes/features/home/presentation/selected_home_date_provider.dart';
 
 void main() {
-  testWidgets('Home starts empty and exposes four destinations', (
+  testWidgets('Home starts empty and exposes five destinations', (
     tester,
   ) async {
     await _pumpApp(tester, initialDate: DateTime(2026, 11, 27));
@@ -28,11 +30,8 @@ void main() {
     expect(find.byKey(const Key('open-date-picker')), findsNothing);
     expect(find.byKey(const Key('home-greeting')), findsOneWidget);
     expect(find.byIcon(Icons.help_outline_rounded), findsOneWidget);
-    expect(find.byKey(const Key('home-profile-image')), findsOneWidget);
-    expect(
-      tester.getSize(find.byKey(const Key('home-profile-image'))),
-      const Size(40, 40),
-    );
+    expect(find.byKey(const Key('home-profile-image')), findsNothing);
+    expect(find.byTooltip('Profile'), findsNothing);
     expect(find.text('Your day is open'), findsOneWidget);
     expect(find.text('Scheduled'), findsOneWidget);
     expect(find.text('Anytime'), findsOneWidget);
@@ -57,6 +56,7 @@ void main() {
     expect(find.byKey(const ValueKey('nav-tasks')), findsOneWidget);
     expect(find.byKey(const ValueKey('nav-insights')), findsOneWidget);
     expect(find.byKey(const ValueKey('nav-goals')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-settings')), findsOneWidget);
     expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
   });
 
@@ -131,6 +131,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('nav-insights')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
     expect(
       find.text('There are no observations to review yet.'),
       findsOneWidget,
@@ -138,6 +139,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('nav-goals')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
     expect(find.text('Goals and systems'), findsOneWidget);
     expect(
       find.text('Your goals and systems will appear here when you add them.'),
@@ -146,6 +148,7 @@ void main() {
 
     await tester.tap(find.text('Systems'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
     expect(
       find.text('System management will be available in a later slice.'),
       findsOneWidget,
@@ -153,12 +156,112 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('nav-tasks')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tasks-title')), findsOneWidget);
+    expect(find.text('No tasks for this date'), findsOneWidget);
+  });
+
+  testWidgets('Tasks starts empty and can capture and complete a task', (
+    tester,
+  ) async {
+    await _pumpApp(tester, initialDate: DateTime(2026, 11, 27));
+
+    await tester.tap(find.byKey(const ValueKey('nav-tasks')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tasks-empty-state')), findsOneWidget);
+    expect(find.text('No tasks for this date'), findsOneWidget);
+    expect(find.text('Plan weekly meals'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('add-task-fab')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('new-task-title')),
+      'Plan weekly meals',
+    );
+    await tester.tap(find.byKey(const Key('save-task')));
+    await tester.pumpAndSettle();
+    expect(find.text('Plan weekly meals'), findsOneWidget);
+    expect(find.text('Unscheduled'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('nav-home')));
+    await tester.pumpAndSettle();
+    expect(find.text('Plan weekly meals'), findsOneWidget);
     expect(
-      find.text(
-        'Task capture and planning will be available in a later slice.',
+      find.descendant(
+        of: find.byKey(const ValueKey('overview-anytime')),
+        matching: find.text('1'),
       ),
       findsOneWidget,
     );
+
+    await tester.tap(find.byKey(const ValueKey('nav-tasks')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byType(Checkbox).first);
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Plan weekly meals'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('task-view-filter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Completed'));
+    await tester.pumpAndSettle();
+    expect(find.text('Plan weekly meals'), findsOneWidget);
+  });
+
+  testWidgets('Tasks date label uses a short weekday and month', (
+    tester,
+  ) async {
+    await _pumpApp(tester, initialDate: DateTime(2026, 10, 24));
+
+    await tester.tap(find.byKey(const ValueKey('overview-scheduled')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Saturday, Oct 24'), findsOneWidget);
+    expect(find.textContaining('2026'), findsNothing);
+  });
+
+  testWidgets('Calendar is a separate page with its selected-day agenda', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+
+    await tester.tap(find.byKey(const ValueKey('nav-tasks')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('task-month-calendar')), findsNothing);
+    expect(find.byKey(const Key('task-search')), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('add-task-fab')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('new-task-title')),
+      'Call the dentist',
+    );
+    await tester.tap(find.byKey(const Key('save-task')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('open-task-calendar')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('task-calendar-title')), findsOneWidget);
+    expect(find.byKey(const Key('task-month-calendar')), findsOneWidget);
+    expect(find.byKey(const Key('calendar-agenda-title')), findsOneWidget);
+    expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
+    expect(find.text('Call the dentist'), findsOneWidget);
+
+    await tester.tap(find.text('Timeline'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('calendar-timeline-date')), findsOneWidget);
+    expect(find.byKey(const Key('calendar-timeline-anytime')), findsOneWidget);
+    expect(find.text('Call the dentist'), findsOneWidget);
+    expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
+
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('task-month-calendar')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back to tasks'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tasks-title')), findsOneWidget);
   });
 
   testWidgets('Home header actions open honest placeholder screens', (
@@ -194,36 +297,41 @@ void main() {
           matching: find.byType(IconButton),
         )
         .first;
-    final profileButton = find
-        .ancestor(
-          of: find.byTooltip('Profile'),
-          matching: find.byType(IconButton),
-        )
-        .first;
     final needsInputRect = tester.getRect(needsInputButton);
     final notificationsRect = tester.getRect(notificationsButton);
-    final profileRect = tester.getRect(profileButton);
     expect(notificationsRect.left - needsInputRect.right, AppSpacing.xs);
-    expect(profileRect.left - notificationsRect.right, AppSpacing.xs);
 
     await tester.tap(find.byTooltip('Notifications'));
     await tester.pumpAndSettle();
     expect(find.text('You have no notifications.'), findsOneWidget);
+    expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Needs your input'));
     await tester.pumpAndSettle();
     expect(find.text('Nothing needs your input right now.'), findsOneWidget);
+    expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Profile'));
+    await tester.tap(find.byKey(const ValueKey('nav-settings')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-title')), findsOneWidget);
+    expect(find.byKey(const Key('settings-profile-image')), findsOneWidget);
+    expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('settings-profile-entry')));
     await tester.pumpAndSettle();
     expect(
-      find.text('Profile settings will be available in a later slice.'),
+      find.text('Profile details will be available in a later slice.'),
       findsOneWidget,
     );
+    expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-title')), findsOneWidget);
+    expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
   });
 
   testWidgets('Navigation adapts between compact and expanded widths', (
@@ -249,7 +357,7 @@ void main() {
       lessThanOrEqualTo(390),
     );
     expect(
-      tester.getRect(find.byTooltip('Profile')).right,
+      tester.getRect(find.byKey(const ValueKey('nav-settings'))).right,
       lessThanOrEqualTo(390),
     );
     expect(
@@ -299,6 +407,42 @@ void main() {
       tester.getRect(tasksIndicator).center.dx,
       tester.getRect(find.byKey(const ValueKey('nav-target-tasks'))).center.dx,
     );
+  });
+
+  testWidgets('Navigation only shows destinations with a shell branch', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      initialLocation: '/home',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, navigationShell) =>
+              AppShell(navigationShell: navigationShell),
+          branches: [
+            for (final path in ['/home', '/tasks', '/insights', '/goals'])
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: path,
+                    builder: (context, state) =>
+                        Scaffold(body: Center(child: Text(path.substring(1)))),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('nav-settings')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('nav-goals')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('goals'), findsOneWidget);
   });
 }
 

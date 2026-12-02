@@ -13,9 +13,12 @@ class AppShell extends StatelessWidget {
     _Destination(label: 'Tasks', icon: Icons.checklist_outlined),
     _Destination(label: 'Insights', icon: Icons.insights_outlined),
     _Destination(label: 'Goals', icon: Icons.flag_outlined),
+    _Destination(label: 'Settings', icon: Icons.settings_outlined),
   ];
 
   void _selectDestination(int index) {
+    if (index < 0 || index >= navigationShell.route.branches.length) return;
+
     navigationShell.goBranch(
       index,
       initialLocation: index == navigationShell.currentIndex,
@@ -24,6 +27,10 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final visibleDestinations = AppShell.destinations
+        .take(navigationShell.route.branches.length)
+        .toList(growable: false);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth >= AppBreakpoints.expandedNavigation) {
@@ -32,6 +39,7 @@ class AppShell extends StatelessWidget {
               child: Row(
                 children: [
                   _Sidebar(
+                    destinations: visibleDestinations,
                     selectedIndex: navigationShell.currentIndex,
                     onDestinationSelected: _selectDestination,
                   ),
@@ -46,6 +54,7 @@ class AppShell extends StatelessWidget {
         return Scaffold(
           body: SafeArea(child: navigationShell),
           bottomNavigationBar: _BottomNavigation(
+            destinations: visibleDestinations,
             selectedIndex: navigationShell.currentIndex,
             onDestinationSelected: _selectDestination,
           ),
@@ -57,10 +66,12 @@ class AppShell extends StatelessWidget {
 
 class _BottomNavigation extends StatelessWidget {
   const _BottomNavigation({
+    required this.destinations,
     required this.selectedIndex,
     required this.onDestinationSelected,
   });
 
+  final List<_Destination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
 
@@ -78,13 +89,13 @@ class _BottomNavigation extends StatelessWidget {
           height: 76,
           child: Row(
             children: [
-              for (var index = 0; index < AppShell.destinations.length; index++)
+              for (var index = 0; index < destinations.length; index++)
                 Expanded(
                   child: _BottomNavigationItem(
                     key: ValueKey(
-                      'nav-${AppShell.destinations[index].label.toLowerCase()}',
+                      'nav-${destinations[index].label.toLowerCase()}',
                     ),
-                    destination: AppShell.destinations[index],
+                    destination: destinations[index],
                     selected: selectedIndex == index,
                     onTap: () => onDestinationSelected(index),
                   ),
@@ -196,10 +207,12 @@ class _BottomNavigationItem extends StatelessWidget {
 
 class _Sidebar extends StatelessWidget {
   const _Sidebar({
+    required this.destinations,
     required this.selectedIndex,
     required this.onDestinationSelected,
   });
 
+  final List<_Destination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
 
@@ -235,7 +248,7 @@ class _Sidebar extends StatelessWidget {
               selectedIndex: selectedIndex,
               onDestinationSelected: onDestinationSelected,
               destinations: [
-                for (final destination in AppShell.destinations)
+                for (final destination in destinations)
                   NavigationRailDestination(
                     icon: Icon(destination.icon),
                     selectedIcon: Icon(destination.icon),
