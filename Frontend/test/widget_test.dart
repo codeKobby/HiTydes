@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +6,8 @@ import 'package:hitydes/app.dart';
 import 'package:hitydes/core/navigation/app_shell.dart';
 import 'package:hitydes/core/theme/app_tokens.dart';
 import 'package:hitydes/features/home/presentation/selected_home_date_provider.dart';
+import 'package:hitydes/features/tasks/presentation/tasks_controller.dart';
+import 'package:syncfusion_flutter_calendar/calendar.dart';
 
 void main() {
   testWidgets('Home starts empty and exposes five destinations', (
@@ -244,6 +246,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('task-calendar-title')), findsOneWidget);
     expect(find.byKey(const Key('task-month-calendar')), findsOneWidget);
+    expect(find.byType(SfCalendar), findsOneWidget);
     expect(find.byKey(const Key('calendar-agenda-title')), findsOneWidget);
     expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
     expect(find.text('Call the dentist'), findsOneWidget);
@@ -262,6 +265,44 @@ void main() {
     await tester.tap(find.byTooltip('Back to tasks'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('tasks-title')), findsOneWidget);
+  });
+
+  testWidgets('Month view maps scheduled incomplete tasks as date markers', (
+    tester,
+  ) async {
+    final scheduledTask = TaskItem(
+      id: 'scheduled-task',
+      title: 'Prepare presentation',
+      scheduledAt: DateTime(2026, 11, 27, 9),
+    );
+
+    await _pumpApp(
+      tester,
+      initialDate: DateTime(2026, 11, 27),
+      initialTasks: [
+        scheduledTask,
+        const TaskItem(id: 'anytime-task', title: 'Read notes'),
+        TaskItem(
+          id: 'completed-task',
+          title: 'Send follow-up',
+          scheduledAt: DateTime(2026, 11, 27, 14),
+          isCompleted: true,
+        ),
+      ],
+    );
+
+    await tester.tap(find.byKey(const ValueKey('nav-tasks')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open-task-calendar')));
+    await tester.pumpAndSettle();
+
+    final calendar = tester.widget<SfCalendar>(find.byType(SfCalendar));
+    final dataSource = calendar.dataSource!;
+    expect(dataSource.appointments, hasLength(1));
+    expect(dataSource.appointments!.single, same(scheduledTask));
+    expect(dataSource.getStartTime(0), DateTime(2026, 11, 27));
+    expect(dataSource.getEndTime(0), DateTime(2026, 11, 27, 0, 1));
+    expect(dataSource.isAllDay(0), isTrue);
   });
 
   testWidgets('Home header actions open honest placeholder screens', (
@@ -483,6 +524,7 @@ Future<void> _pumpApp(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   DateTime? initialDate,
+  List<TaskItem>? initialTasks,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -496,6 +538,8 @@ Future<void> _pumpApp(
           selectedHomeDateProvider.overrideWith(
             () => _FixedSelectedHomeDateNotifier(initialDate),
           ),
+        if (initialTasks != null)
+          tasksProvider.overrideWith(() => _FixedTasksController(initialTasks)),
       ],
       child: const HitydesApp(),
     ),
@@ -516,4 +560,13 @@ class _FixedSelectedHomeDateNotifier extends SelectedHomeDateNotifier {
   @override
   DateTime build() =>
       DateTime(initialDate.year, initialDate.month, initialDate.day);
+}
+
+class _FixedTasksController extends TasksController {
+  _FixedTasksController(this.initialTasks);
+
+  final List<TaskItem> initialTasks;
+
+  @override
+  List<TaskItem> build() => initialTasks;
 }
