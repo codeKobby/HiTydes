@@ -56,6 +56,10 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
   void _selectDate(DateTime date) {
     final selectedDate = _dateOnly(date);
     final shownMonth = DateTime(selectedDate.year, selectedDate.month);
+    if (_isSameDay(_selectedDate, selectedDate) && _shownMonth == shownMonth) {
+      return;
+    }
+
     setState(() {
       _selectedDate = selectedDate;
       _shownMonth = shownMonth;
@@ -87,14 +91,34 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
       return;
     }
 
-    final lastDay = DateTime(month.year, month.month + 1, 0).day;
-    final day = _selectedDate.day > lastDay ? lastDay : _selectedDate.day;
-    final selectedDate = DateTime(month.year, month.month, day);
-    setState(() {
-      _shownMonth = month;
-      _selectedDate = selectedDate;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          (month.year == _shownMonth.year &&
+              month.month == _shownMonth.month)) {
+        return;
+      }
+
+      final lastDay = DateTime(month.year, month.month + 1, 0).day;
+      final day = _selectedDate.day > lastDay ? lastDay : _selectedDate.day;
+      final selectedDate = DateTime(month.year, month.month, day);
+      setState(() {
+        _shownMonth = month;
+        _selectedDate = selectedDate;
+      });
+      _calendarController.selectedDate = selectedDate;
     });
-    _calendarController.selectedDate = selectedDate;
+  }
+
+  void _handleDateSelected(DateTime? date) {
+    if (date == null) return;
+
+    final selectedDate = _dateOnly(date);
+    if (_isSameDay(_selectedDate, selectedDate)) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _isSameDay(_selectedDate, selectedDate)) return;
+      _selectDate(selectedDate);
+    });
   }
 
   @override
@@ -180,7 +204,7 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
                               onPrevious: () => _shiftMonth(-1),
                               onNext: () => _shiftMonth(1),
                               onToday: () => _selectDate(DateTime.now()),
-                              onDateSelected: _selectDate,
+                              onDateSelected: _handleDateSelected,
                               onViewChanged: _handleViewChanged,
                             ),
                           ),
@@ -207,7 +231,7 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
                             onPrevious: () => _shiftMonth(-1),
                             onNext: () => _shiftMonth(1),
                             onToday: () => _selectDate(DateTime.now()),
-                            onDateSelected: _selectDate,
+                            onDateSelected: _handleDateSelected,
                             onViewChanged: _handleViewChanged,
                           ),
                           const SizedBox(height: AppSpacing.xl),
@@ -251,7 +275,7 @@ class _MonthCalendar extends StatelessWidget {
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final VoidCallback onToday;
-  final ValueChanged<DateTime> onDateSelected;
+  final ValueChanged<DateTime?> onDateSelected;
   final ValueChanged<ViewChangedDetails> onViewChanged;
 
   @override
@@ -361,10 +385,8 @@ class _MonthCalendar extends StatelessWidget {
                               ?.copyWith(color: AppColors.disabled),
                         ),
                       ),
-                      onSelectionChanged: (details) {
-                        final date = details.date;
-                        if (date != null) onDateSelected(date);
-                      },
+                      onSelectionChanged: (details) =>
+                          onDateSelected(details.date),
                       onViewChanged: onViewChanged,
                     ),
                   ),

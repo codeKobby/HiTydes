@@ -244,6 +244,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('open-task-calendar')));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('task-calendar-title')), findsOneWidget);
     expect(find.byKey(const Key('task-month-calendar')), findsOneWidget);
     expect(find.byType(SfCalendar), findsOneWidget);

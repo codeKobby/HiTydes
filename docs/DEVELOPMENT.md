@@ -18,8 +18,9 @@ Continue Milestone 0 in `ROADMAP.md`: establish the FastAPI process and health e
 ## Prerequisites
 Install and verify:
 - Git
-- Flutter SDK 3.47.0 or newer; the current dependency lockfile requires Dart 3.13.0 or newer
+- Flutter SDK 3.50.0 or newer for Android builds; the current dependency lockfile requires Dart 3.13.0 or newer
 - Android Studio or Android SDK command-line tools (for Android development)
+- For Android builds, JDK 17 or newer; this project pins Android Gradle Plugin 9.3.1 and Gradle 9.9.3 and uses AGP's built-in Kotlin under `Frontend/android/`
 - VS Code with Flutter and Dart extensions
 - Python version selected for backend compatibility
 - A Supabase project for hosted development, or a local Supabase setup
