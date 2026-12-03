@@ -1,12 +1,12 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:material_ui/material_ui.dart' as material_ui;
 import 'package:syncfusion_flutter_calendar/calendar.dart';
 
 import '../../../core/theme/app_tokens.dart';
-import 'task_calendar_timeline.dart';
-import 'task_date_format.dart';
+import 'task_calendar_events.dart';
+import 'task_calendar_item_editor.dart';
 import 'tasks_controller.dart';
 
 class TaskCalendarScreen extends ConsumerStatefulWidget {
@@ -19,31 +19,26 @@ class TaskCalendarScreen extends ConsumerStatefulWidget {
 }
 
 class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
-  late DateTime _selectedDate;
-  late DateTime _shownMonth;
   late final CalendarController _calendarController;
-  _CalendarView _view = _CalendarView.month;
 
   @override
   void initState() {
     super.initState();
-    _selectedDate = _parseDate(widget.date) ?? _dateOnly(DateTime.now());
-    _shownMonth = DateTime(_selectedDate.year, _selectedDate.month);
+    final initialDate = _parseDate(widget.date) ?? DateTime.now();
     _calendarController = CalendarController()
       ..view = CalendarView.month
-      ..displayDate = _shownMonth
-      ..selectedDate = _selectedDate;
+      ..displayDate = initialDate
+      ..selectedDate = initialDate;
   }
 
   @override
   void didUpdateWidget(covariant TaskCalendarScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.date != widget.date) {
-      _selectedDate = _parseDate(widget.date) ?? _dateOnly(DateTime.now());
-      _shownMonth = DateTime(_selectedDate.year, _selectedDate.month);
+      final date = _parseDate(widget.date) ?? DateTime.now();
       _calendarController
-        ..displayDate = _shownMonth
-        ..selectedDate = _selectedDate;
+        ..displayDate = date
+        ..selectedDate = date;
     }
   }
 
@@ -53,77 +48,303 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
     super.dispose();
   }
 
-  void _selectDate(DateTime date) {
-    final selectedDate = _dateOnly(date);
-    final shownMonth = DateTime(selectedDate.year, selectedDate.month);
-    if (_isSameDay(_selectedDate, selectedDate) && _shownMonth == shownMonth) {
-      return;
-    }
+  DateTime get _selectedDate =>
+      _calendarController.selectedDate ??
+      _calendarController.displayDate ??
+      DateTime.now();
 
-    setState(() {
-      _selectedDate = selectedDate;
-      _shownMonth = shownMonth;
-    });
-    _calendarController
-      ..displayDate = shownMonth
-      ..selectedDate = selectedDate;
+  Future<void> _createTask({DateTime? initialDate}) async {
+    final draft = await showCalendarTaskEditor(
+      context,
+      initialDate: initialDate ?? _selectedDate,
+    );
+    if (!mounted || draft == null) return;
+
+    ref
+        .read(tasksProvider.notifier)
+        .add(
+          title: draft.title,
+          scheduledAt: draft.scheduledAt,
+          durationMinutes: draft.durationMinutes,
+        );
   }
 
-  void _shiftMonth(int amount) {
-    final month = DateTime(_shownMonth.year, _shownMonth.month + amount);
-    final lastDay = DateTime(month.year, month.month + 1, 0).day;
-    final day = _selectedDate.day > lastDay ? lastDay : _selectedDate.day;
-    setState(() {
-      _shownMonth = month;
-      _selectedDate = DateTime(month.year, month.month, day);
-    });
-    _calendarController
-      ..displayDate = _shownMonth
-      ..selectedDate = _selectedDate;
+  Future<void> _createEvent({DateTime? initialDate}) async {
+    final draft = await showCalendarEventEditor(
+      context,
+      initialDate: initialDate ?? _selectedDate,
+    );
+    if (!mounted || draft == null) return;
+
+    ref
+        .read(calendarEventsProvider.notifier)
+        .add(
+          title: draft.title,
+          startAt: draft.startAt,
+          endAt: draft.endAt,
+          notes: draft.notes,
+          isAllDay: draft.isAllDay,
+        );
   }
 
-  void _handleViewChanged(ViewChangedDetails details) {
-    if (details.visibleDates.isEmpty) return;
+  Future<void> _editEvent(CalendarEvent event) async {
+    final draft = await showCalendarEventEditor(context, event: event);
+    if (!mounted || draft == null) return;
 
-    final anchor = details.visibleDates[details.visibleDates.length ~/ 2];
-    final month = DateTime(anchor.year, anchor.month);
-    if (month.year == _shownMonth.year && month.month == _shownMonth.month) {
+    ref
+        .read(calendarEventsProvider.notifier)
+        .update(
+          event.copyWith(
+            title: draft.title,
+            startAt: draft.startAt,
+            endAt: draft.endAt,
+            notes: draft.notes,
+            isAllDay: draft.isAllDay,
+          ),
+        );
+  }
+
+  void _handleCalendarTap(CalendarTapDetails details) {
+    if (details.targetElement == CalendarElement.appointment ||
+        details.targetElement == CalendarElement.agenda ||
+        details.targetElement == CalendarElement.allDayPanel) {
+      final appointment = _firstAppointment(details.appointments);
+      if (appointment != null) _showAppointmentActions(appointment);
+    }
+  }
+
+  void _handleCalendarLongPress(CalendarLongPressDetails details) {
+    if (details.targetElement == CalendarElement.appointment ||
+        details.targetElement == CalendarElement.agenda ||
+        details.targetElement == CalendarElement.allDayPanel) {
+      final appointment = _firstAppointment(details.appointments);
+      if (appointment != null) _showAppointmentActions(appointment);
       return;
     }
+    if (details.date != null) {
+      _showCreateOptions(details.date!);
+    }
+  }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted ||
-          (month.year == _shownMonth.year &&
-              month.month == _shownMonth.month)) {
+  Future<void> _showCreateOptions(DateTime date) async {
+    final action = await showDialog<_CreateChoice>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(
+          'Add to ${MaterialLocalizations.of(context).formatMediumDate(date)}',
+        ),
+        children: [
+          SimpleDialogOption(
+            key: const Key('calendar-create-task-option'),
+            onPressed: () => Navigator.of(context).pop(_CreateChoice.task),
+            child: const ListTile(
+              leading: Icon(Icons.add_task),
+              title: Text('Add task'),
+            ),
+          ),
+          SimpleDialogOption(
+            key: const Key('calendar-create-event-option'),
+            onPressed: () => Navigator.of(context).pop(_CreateChoice.event),
+            child: const ListTile(
+              leading: Icon(Icons.event_available_outlined),
+              title: Text('Add event'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    switch (action) {
+      case _CreateChoice.task:
+        await _createTask(initialDate: date);
         return;
-      }
-
-      final lastDay = DateTime(month.year, month.month + 1, 0).day;
-      final day = _selectedDate.day > lastDay ? lastDay : _selectedDate.day;
-      final selectedDate = DateTime(month.year, month.month, day);
-      setState(() {
-        _shownMonth = month;
-        _selectedDate = selectedDate;
-      });
-      _calendarController.selectedDate = selectedDate;
-    });
+      case _CreateChoice.event:
+        await _createEvent(initialDate: date);
+        return;
+      case null:
+        return;
+    }
   }
 
-  void _handleDateSelected(DateTime? date) {
-    if (date == null) return;
+  Future<void> _showAppointmentActions(Appointment appointment) async {
+    final id = appointment.id?.toString() ?? '';
+    if (id.startsWith('task:')) {
+      await _showTaskActions(id.substring('task:'.length));
+    } else if (id.startsWith('event:')) {
+      await _showEventActions(id.substring('event:'.length));
+    }
+  }
 
-    final selectedDate = _dateOnly(date);
-    if (_isSameDay(_selectedDate, selectedDate)) return;
+  Future<void> _showTaskActions(String id) async {
+    final task = _firstWhere(ref.read(tasksProvider), (task) => task.id == id);
+    if (task == null || task.scheduledAt == null) return;
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _isSameDay(_selectedDate, selectedDate)) return;
-      _selectDate(selectedDate);
-    });
+    final action = await showDialog<_CalendarAction>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(task.title),
+        content: Text(
+          '${MaterialLocalizations.of(context).formatMediumDate(task.scheduledAt!)} · '
+          '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(task.scheduledAt!))}'
+          '\n${_durationLabel(task.durationMinutes)}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(_CalendarAction.close),
+            child: const Text('Close'),
+          ),
+          FilledButton.icon(
+            onPressed: () =>
+                Navigator.of(context).pop(_CalendarAction.complete),
+            icon: const Icon(Icons.check),
+            label: const Text('Mark complete'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || action != _CalendarAction.complete) return;
+    ref.read(tasksProvider.notifier).setCompleted(task.id, true);
+  }
+
+  Future<void> _showEventActions(String id) async {
+    final event = _firstWhere(
+      ref.read(calendarEventsProvider),
+      (event) => event.id == id,
+    );
+    if (event == null) return;
+
+    final action = await showDialog<_CalendarAction>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(event.title),
+        content: event.notes.isEmpty ? null : Text(event.notes),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(_CalendarAction.close),
+            child: const Text('Close'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(_CalendarAction.delete),
+            child: const Text('Delete'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(_CalendarAction.edit),
+            child: const Text('Edit event'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted) return;
+    switch (action) {
+      case _CalendarAction.edit:
+        await _editEvent(event);
+        return;
+      case _CalendarAction.delete:
+        ref.read(calendarEventsProvider.notifier).remove(event.id);
+        return;
+      case _CalendarAction.close:
+      case null:
+      case _CalendarAction.complete:
+        return;
+    }
+  }
+
+  void _handleAppointmentDragEnd(AppointmentDragEndDetails details) {
+    final appointment = details.appointment;
+    final droppingTime = details.droppingTime;
+    if (appointment is! Appointment || droppingTime == null) return;
+
+    var startAt = droppingTime;
+    if (startAt.hour == 0 &&
+        startAt.minute == 0 &&
+        !appointment.isAllDay &&
+        (appointment.startTime.hour != 0 ||
+            appointment.startTime.minute != 0)) {
+      startAt = DateTime(
+        startAt.year,
+        startAt.month,
+        startAt.day,
+        appointment.startTime.hour,
+        appointment.startTime.minute,
+      );
+    }
+
+    final duration = appointment.endTime.difference(appointment.startTime);
+    _saveAppointmentTime(appointment, startAt, startAt.add(duration));
+  }
+
+  void _handleAppointmentResizeEnd(AppointmentResizeEndDetails details) {
+    final appointment = details.appointment;
+    final startAt = details.startTime;
+    final endAt = details.endTime;
+    if (appointment is! Appointment ||
+        startAt == null ||
+        endAt == null ||
+        !endAt.isAfter(startAt)) {
+      return;
+    }
+    _saveAppointmentTime(appointment, startAt, endAt);
+  }
+
+  void _saveAppointmentTime(
+    Appointment appointment,
+    DateTime startAt,
+    DateTime endAt,
+  ) {
+    final id = appointment.id?.toString() ?? '';
+    if (id.startsWith('task:')) {
+      ref
+          .read(tasksProvider.notifier)
+          .reschedule(
+            id.substring('task:'.length),
+            scheduledAt: startAt,
+            durationMinutes: endAt.difference(startAt).inMinutes,
+          );
+      return;
+    }
+    if (!id.startsWith('event:')) return;
+
+    final eventId = id.substring('event:'.length);
+    final event = _firstWhere(
+      ref.read(calendarEventsProvider),
+      (event) => event.id == eventId,
+    );
+    if (event == null) return;
+    ref
+        .read(calendarEventsProvider.notifier)
+        .update(
+          event.copyWith(
+            title: event.title,
+            startAt: startAt,
+            endAt: endAt,
+            notes: event.notes,
+            isAllDay: appointment.isAllDay,
+          ),
+        );
   }
 
   @override
   Widget build(BuildContext context) {
     final tasks = ref.watch(tasksProvider);
+    final events = ref.watch(calendarEventsProvider);
+    final firstDayOfWeek = MaterialLocalizations.of(
+      context,
+    ).firstDayOfWeekIndex;
+    final appointments = _buildAppointments(tasks, events);
+    final locale = Localizations.localeOf(context);
+    final colorScheme =
+        material_ui.ColorScheme.fromSeed(
+          seedColor: AppColors.primary,
+          surface: AppColors.surface,
+          brightness: Brightness.light,
+        ).copyWith(
+          primary: AppColors.primary,
+          secondary: AppColors.secondary,
+          onSurface: AppColors.textPrimary,
+          error: AppColors.error,
+        );
 
     return Scaffold(
       appBar: AppBar(
@@ -132,533 +353,228 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
           onPressed: () => context.pop(),
           icon: const Icon(Icons.arrow_back),
         ),
-        title: const Text('Task calendar', key: Key('task-calendar-title')),
+        title: const Text('Calendar', key: Key('task-calendar-title')),
+        actions: [
+          IconButton(
+            key: const Key('calendar-add-task'),
+            tooltip: 'Add task',
+            onPressed: _createTask,
+            icon: const Icon(Icons.add_task),
+          ),
+          IconButton(
+            key: const Key('calendar-add-event'),
+            tooltip: 'Add event',
+            onPressed: () => _createEvent(),
+            icon: const Icon(Icons.event_available_outlined),
+          ),
+        ],
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 900;
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppBreakpoints.contentMaxWidth,
-              ),
-              child: SingleChildScrollView(
-                key: const PageStorageKey<String>('task-calendar-scroll'),
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.xl,
-                  AppSpacing.md,
-                  AppSpacing.xl,
-                  AppSpacing.xxl,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: SegmentedButton<_CalendarView>(
-                        key: const Key('calendar-view-mode'),
-                        showSelectedIcon: false,
-                        segments: const [
-                          ButtonSegment(
-                            value: _CalendarView.month,
-                            icon: Icon(Icons.calendar_month_outlined),
-                            label: Text('Month'),
-                          ),
-                          ButtonSegment(
-                            value: _CalendarView.timeline,
-                            icon: Icon(Icons.view_timeline_outlined),
-                            label: Text('Timeline'),
-                          ),
-                        ],
-                        selected: {_view},
-                        onSelectionChanged: (selection) =>
-                            setState(() => _view = selection.first),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    if (_view == _CalendarView.timeline)
-                      TaskCalendarTimeline(
-                        selectedDate: _selectedDate,
-                        tasks: tasks,
-                        onPreviousDay: () => _selectDate(
-                          _selectedDate.subtract(const Duration(days: 1)),
-                        ),
-                        onNextDay: () => _selectDate(
-                          _selectedDate.add(const Duration(days: 1)),
-                        ),
-                        onToday: () => _selectDate(DateTime.now()),
-                        onCompletionChanged: (task, value) => ref
-                            .read(tasksProvider.notifier)
-                            .setCompleted(task.id, value),
-                      )
-                    else if (isWide)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: 416,
-                            child: _MonthCalendar(
-                              month: _shownMonth,
-                              tasks: tasks,
-                              controller: _calendarController,
-                              onPrevious: () => _shiftMonth(-1),
-                              onNext: () => _shiftMonth(1),
-                              onToday: () => _selectDate(DateTime.now()),
-                              onDateSelected: _handleDateSelected,
-                              onViewChanged: _handleViewChanged,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.xl),
-                          Expanded(
-                            child: _CalendarAgenda(
-                              selectedDate: _selectedDate,
-                              tasks: tasks,
-                              onCompletionChanged: (task, value) => ref
-                                  .read(tasksProvider.notifier)
-                                  .setCompleted(task.id, value),
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _MonthCalendar(
-                            month: _shownMonth,
-                            tasks: tasks,
-                            controller: _calendarController,
-                            onPrevious: () => _shiftMonth(-1),
-                            onNext: () => _shiftMonth(1),
-                            onToday: () => _selectDate(DateTime.now()),
-                            onDateSelected: _handleDateSelected,
-                            onViewChanged: _handleViewChanged,
-                          ),
-                          const SizedBox(height: AppSpacing.xl),
-                          _CalendarAgenda(
-                            selectedDate: _selectedDate,
-                            tasks: tasks,
-                            onCompletionChanged: (task, value) => ref
-                                .read(tasksProvider.notifier)
-                                .setCompleted(task.id, value),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-enum _CalendarView { month, timeline }
-
-class _MonthCalendar extends StatelessWidget {
-  const _MonthCalendar({
-    required this.month,
-    required this.tasks,
-    required this.controller,
-    required this.onPrevious,
-    required this.onNext,
-    required this.onToday,
-    required this.onDateSelected,
-    required this.onViewChanged,
-  });
-
-  final DateTime month;
-  final List<TaskItem> tasks;
-  final CalendarController controller;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
-  final VoidCallback onToday;
-  final ValueChanged<DateTime?> onDateSelected;
-  final ValueChanged<ViewChangedDetails> onViewChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final localizations = MaterialLocalizations.of(context);
-    final firstDayOfWeek = localizations.firstDayOfWeekIndex == 0
-        ? DateTime.sunday
-        : localizations.firstDayOfWeekIndex;
-    final textTheme = Theme.of(context).textTheme;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.surface),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          children: [
-            Row(
+      body: material_ui.Localizations(
+        locale: locale,
+        delegates: material_ui.GlobalMaterialLocalizations.delegates,
+        child: material_ui.Theme(
+          data: material_ui.ThemeData(
+            useMaterial3: true,
+            colorScheme: colorScheme,
+          ),
+          child: material_ui.Material(
+            color: AppColors.surface,
+            child: Column(
               children: [
-                IconButton(
-                  tooltip: 'Previous month',
-                  onPressed: onPrevious,
-                  icon: const Icon(Icons.chevron_left),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    0,
+                  ),
+                  child: Wrap(
+                    spacing: AppSpacing.md,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      _CalendarLegendItem(
+                        color: AppColors.primary,
+                        label: 'Tasks',
+                      ),
+                      _CalendarLegendItem(
+                        color: AppColors.secondary,
+                        label: 'Events',
+                      ),
+                      Text(
+                        'Tap an item to manage it · drag to reschedule',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 Expanded(
-                  child: Text(
-                    localizations.formatMonthYear(month),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  child: SfCalendar(
+                    key: const Key('task-syncfusion-calendar'),
+                    controller: _calendarController,
+                    view: CalendarView.month,
+                    allowedViews: const [
+                      CalendarView.day,
+                      CalendarView.week,
+                      CalendarView.workWeek,
+                      CalendarView.month,
+                      CalendarView.schedule,
+                      CalendarView.timelineDay,
+                      CalendarView.timelineWeek,
+                      CalendarView.timelineWorkWeek,
+                      CalendarView.timelineMonth,
+                    ],
+                    dataSource: _TaskCalendarDataSource(appointments),
+                    firstDayOfWeek: firstDayOfWeek == 0 ? 7 : firstDayOfWeek,
+                    showDatePickerButton: true,
+                    showNavigationArrow: true,
+                    allowDragAndDrop: true,
+                    allowAppointmentResize: true,
+                    appointmentTimeTextFormat: 'hh:mm a',
+                    appointmentTextStyle: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
+                    todayHighlightColor: AppColors.primary,
+                    monthViewSettings: MonthViewSettings(
+                      dayFormat: 'EEE',
+                      numberOfWeeksInView: 6,
+                      appointmentDisplayCount: 3,
+                      appointmentDisplayMode:
+                          MonthAppointmentDisplayMode.appointment,
+                      showAgenda: true,
+                      showTrailingAndLeadingDates: true,
+                      monthCellStyle: MonthCellStyle(
+                        backgroundColor: AppColors.surface,
+                        todayBackgroundColor: AppColors.surface,
+                        textStyle: const TextStyle(
+                          color: AppColors.textPrimary,
+                        ),
+                        leadingDatesTextStyle: const TextStyle(
+                          color: AppColors.disabled,
+                        ),
+                        trailingDatesTextStyle: const TextStyle(
+                          color: AppColors.disabled,
+                        ),
+                      ),
+                    ),
+                    onTap: _handleCalendarTap,
+                    onLongPress: _handleCalendarLongPress,
+                    onDragEnd: _handleAppointmentDragEnd,
+                    onAppointmentResizeEnd: _handleAppointmentResizeEnd,
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Next month',
-                  onPressed: onNext,
-                  icon: const Icon(Icons.chevron_right),
-                ),
-                TextButton(onPressed: onToday, child: const Text('Today')),
               ],
             ),
-            SizedBox(
-              height: 340,
-              child: material_ui.Localizations(
-                locale: Localizations.localeOf(context),
-                delegates: material_ui.GlobalMaterialLocalizations.delegates,
-                child: material_ui.Theme(
-                  data: material_ui.ThemeData(
-                    useMaterial3: true,
-                    colorScheme:
-                        material_ui.ColorScheme.fromSeed(
-                          seedColor: AppColors.primary,
-                          surface: AppColors.surface,
-                          brightness: Brightness.light,
-                        ).copyWith(
-                          primary: AppColors.primary,
-                          secondary: AppColors.secondary,
-                          onSurface: AppColors.textPrimary,
-                          error: AppColors.error,
-                        ),
-                  ),
-                  child: material_ui.Material(
-                    color: AppColors.surface,
-                    child: SfCalendar(
-                      key: const Key('task-month-calendar'),
-                      controller: controller,
-                      view: CalendarView.month,
-                      dataSource: _TaskCalendarDataSource(tasks),
-                      firstDayOfWeek: firstDayOfWeek,
-                      headerHeight: 0,
-                      viewHeaderHeight: 28,
-                      cellBorderColor: Colors.transparent,
-                      todayHighlightColor: AppColors.primary,
-                      todayTextStyle: textTheme.labelMedium?.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      selectionDecoration: const BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      viewHeaderStyle: ViewHeaderStyle(
-                        dayTextStyle: textTheme.labelSmall?.copyWith(
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      monthViewSettings: MonthViewSettings(
-                        dayFormat: 'EEEEE',
-                        numberOfWeeksInView: 6,
-                        showAgenda: false,
-                        showTrailingAndLeadingDates: true,
-                        appointmentDisplayMode:
-                            MonthAppointmentDisplayMode.indicator,
-                        monthCellStyle: MonthCellStyle(
-                          backgroundColor: AppColors.surface,
-                          todayBackgroundColor: AppColors.surface,
-                          textStyle: textTheme.labelMedium?.copyWith(
-                            color: AppColors.textPrimary,
-                          ),
-                          leadingDatesTextStyle: textTheme.labelMedium
-                              ?.copyWith(color: AppColors.disabled),
-                          trailingDatesTextStyle: textTheme.labelMedium
-                              ?.copyWith(color: AppColors.disabled),
-                        ),
-                      ),
-                      onSelectionChanged: (details) =>
-                          onDateSelected(details.date),
-                      onViewChanged: onViewChanged,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _TaskCalendarDataSource extends CalendarDataSource<TaskItem> {
-  _TaskCalendarDataSource(List<TaskItem> tasks) {
-    appointments = tasks
-        .where((task) => !task.isCompleted && task.scheduledAt != null)
-        .toList(growable: false);
-  }
+class _CalendarLegendItem extends StatelessWidget {
+  const _CalendarLegendItem({required this.color, required this.label});
 
-  TaskItem _taskAt(int index) => appointments![index];
-
-  @override
-  DateTime getStartTime(int index) => _dateOnly(_taskAt(index).scheduledAt!);
-
-  @override
-  DateTime getEndTime(int index) =>
-      getStartTime(index).add(const Duration(minutes: 1));
-
-  @override
-  String getSubject(int index) => _taskAt(index).title;
-
-  @override
-  Color getColor(int index) => AppColors.primary;
-
-  @override
-  bool isAllDay(int index) => true;
-}
-
-class _CalendarAgenda extends StatelessWidget {
-  const _CalendarAgenda({
-    required this.selectedDate,
-    required this.tasks,
-    required this.onCompletionChanged,
-  });
-
-  final DateTime selectedDate;
-  final List<TaskItem> tasks;
-  final void Function(TaskItem, bool) onCompletionChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final localizations = MaterialLocalizations.of(context);
-    final scheduled =
-        tasks
-            .where(
-              (task) =>
-                  !task.isCompleted &&
-                  task.scheduledAt != null &&
-                  _isSameDay(task.scheduledAt!, selectedDate),
-            )
-            .toList()
-          ..sort(
-            (first, second) =>
-                first.scheduledAt!.compareTo(second.scheduledAt!),
-          );
-    final anytime = tasks
-        .where((task) => !task.isCompleted && task.scheduledAt == null)
-        .toList();
-    final total = scheduled.length + anytime.length;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Agenda',
-                    key: const Key('calendar-agenda-title'),
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    formatTaskDateLabel(selectedDate, localizations),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              '$total ${total == 1 ? 'item' : 'items'}',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        if (total == 0)
-          _CalendarAgendaEmptyState()
-        else ...[
-          if (scheduled.isNotEmpty) ...[
-            _AgendaGroup(
-              label: 'Scheduled',
-              tasks: scheduled,
-              onCompletionChanged: onCompletionChanged,
-            ),
-          ],
-          if (scheduled.isNotEmpty && anytime.isNotEmpty)
-            const Divider(height: AppSpacing.xl),
-          if (anytime.isNotEmpty)
-            _AgendaGroup(
-              label: 'Anytime',
-              tasks: anytime,
-              onCompletionChanged: onCompletionChanged,
-            ),
-        ],
-      ],
-    );
-  }
-}
-
-class _AgendaGroup extends StatelessWidget {
-  const _AgendaGroup({
-    required this.label,
-    required this.tasks,
-    required this.onCompletionChanged,
-  });
-
+  final Color color;
   final String label;
-  final List<TaskItem> tasks;
-  final void Function(TaskItem, bool) onCompletionChanged;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        for (final task in tasks)
-          _AgendaTaskRow(
-            task: task,
-            onCompletionChanged: (value) => onCompletionChanged(task, value),
-          ),
-      ],
-    );
-  }
-}
-
-class _AgendaTaskRow extends StatelessWidget {
-  const _AgendaTaskRow({required this.task, required this.onCompletionChanged});
-
-  final TaskItem task;
-  final ValueChanged<bool> onCompletionChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheduledAt = task.scheduledAt;
-    final subtitle = scheduledAt == null
-        ? 'Flexible'
-        : MaterialLocalizations.of(
-            context,
-          ).formatTimeOfDay(TimeOfDay.fromDateTime(scheduledAt));
-
-    return Column(
-      children: [
-        Row(
-          children: [
-            Checkbox(
-              key: ValueKey('calendar-task-${task.id}'),
-              value: task.isCompleted,
-              activeColor: AppColors.primary,
-              shape: const CircleBorder(),
-              side: const BorderSide(color: AppColors.primary, width: 1.6),
-              onChanged: (value) => onCompletionChanged(value ?? false),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      task.title,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      subtitle,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const Divider(height: 1, indent: 64),
-      ],
-    );
-  }
-}
-
-class _CalendarAgendaEmptyState extends StatelessWidget {
-  const _CalendarAgendaEmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.surface),
-        border: Border.all(color: AppColors.border),
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
-      child: Column(
-        children: [
-          const Icon(
-            Icons.event_available_outlined,
-            size: 30,
-            color: AppColors.textSecondary,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Nothing on this date',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Scheduled tasks and flexible tasks will appear here.',
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-          ),
-        ],
+      const SizedBox(width: AppSpacing.xs),
+      Text(
+        label,
+        style: const TextStyle(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ],
+  );
+}
+
+class _TaskCalendarDataSource extends CalendarDataSource<Appointment> {
+  _TaskCalendarDataSource(List<Appointment> appointments) {
+    this.appointments = appointments;
+  }
+}
+
+List<Appointment> _buildAppointments(
+  List<TaskItem> tasks,
+  List<CalendarEvent> events,
+) {
+  final appointments = <Appointment>[];
+  for (final task in tasks) {
+    final startAt = task.scheduledAt;
+    if (task.isCompleted || startAt == null) continue;
+
+    appointments.add(
+      Appointment(
+        id: 'task:${task.id}',
+        startTime: startAt,
+        endTime: startAt.add(Duration(minutes: task.durationMinutes)),
+        subject: task.title,
+        color: AppColors.primary,
+        notes: 'Task',
       ),
     );
   }
+
+  appointments.addAll(
+    events.map(
+      (event) => Appointment(
+        id: 'event:${event.id}',
+        startTime: event.startAt,
+        endTime: event.endAt,
+        subject: event.title,
+        color: AppColors.secondary,
+        notes: event.notes,
+        isAllDay: event.isAllDay,
+      ),
+    ),
+  );
+  return appointments;
 }
 
-bool _isSameDay(DateTime first, DateTime second) =>
-    first.year == second.year &&
-    first.month == second.month &&
-    first.day == second.day;
+Appointment? _firstAppointment(List? appointments) {
+  if (appointments == null) return null;
+  for (final appointment in appointments) {
+    if (appointment is Appointment) return appointment;
+  }
+  return null;
+}
 
-DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
+T? _firstWhere<T>(Iterable<T> values, bool Function(T) matches) {
+  for (final value in values) {
+    if (matches(value)) return value;
+  }
+  return null;
+}
+
+enum _CalendarAction { close, edit, delete, complete }
+
+enum _CreateChoice { task, event }
+
+String _durationLabel(int minutes) => switch (minutes) {
+  60 => '1 hour',
+  90 => '1 hour 30 minutes',
+  120 => '2 hours',
+  _ => '$minutes minutes',
+};
 
 DateTime? _parseDate(String? value) {
   final parsed = value == null ? null : DateTime.tryParse(value);
-  return parsed == null ? null : _dateOnly(parsed);
+  return parsed == null
+      ? null
+      : DateTime(parsed.year, parsed.month, parsed.day);
 }

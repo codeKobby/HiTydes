@@ -293,109 +293,112 @@ class _TaskFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        PopupMenuButton<TaskFilter>(
-          key: const Key('task-view-filter'),
-          tooltip: 'Choose task view',
-          onSelected: onSelected,
-          itemBuilder: (context) => [
-            for (final filter in _filters)
-              PopupMenuItem(
-                value: filter,
-                child: Row(
-                  children: [
-                    Expanded(child: Text(_filterLabel(filter))),
-                    Text('${counts[filter] ?? 0}'),
-                  ],
+    return TooltipVisibility(
+      visible: false,
+      child: Row(
+        children: [
+          PopupMenuButton<TaskFilter>(
+            key: const Key('task-view-filter'),
+            tooltip: 'Choose task view',
+            onSelected: onSelected,
+            itemBuilder: (context) => [
+              for (final filter in _filters)
+                PopupMenuItem(
+                  value: filter,
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(_filterLabel(filter))),
+                      Text('${counts[filter] ?? 0}'),
+                    ],
+                  ),
                 ),
+            ],
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                border: Border.all(color: AppColors.border),
+                borderRadius: BorderRadius.circular(AppRadii.feature),
               ),
-          ],
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              border: Border.all(color: AppColors.border),
-              borderRadius: BorderRadius.circular(AppRadii.feature),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _filterLabel(selected),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Container(
-                  constraints: const BoxConstraints(
-                    minWidth: 22,
-                    minHeight: 22,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySubtle,
-                    borderRadius: BorderRadius.circular(AppRadii.feature),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '${counts[selected] ?? 0}',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _filterLabel(selected),
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.xxs),
-                const Icon(
-                  Icons.keyboard_arrow_down,
-                  size: 20,
-                  color: AppColors.textSecondary,
-                ),
-              ],
-            ),
-          ),
-        ),
-        const Spacer(),
-        PopupMenuButton<_TaskSort>(
-          key: const Key('task-sort-menu'),
-          tooltip: 'Sort tasks',
-          onSelected: onSortChanged,
-          itemBuilder: (context) => [
-            for (final option in _TaskSort.values)
-              PopupMenuItem(value: option, child: Text(_sortLabel(option))),
-          ],
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              border: Border.all(color: AppColors.border),
-              borderRadius: BorderRadius.circular(AppRadii.feature),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.sort_rounded,
-                  size: 18,
-                  color: AppColors.textSecondary,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Text(
-                  _sortLabel(sort),
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w500,
+                  const SizedBox(width: AppSpacing.xs),
+                  Container(
+                    constraints: const BoxConstraints(
+                      minWidth: 22,
+                      minHeight: 22,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.primarySubtle,
+                      borderRadius: BorderRadius.circular(AppRadii.feature),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '${counts[selected] ?? 0}',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: AppSpacing.xxs),
+                  const Icon(
+                    Icons.keyboard_arrow_down,
+                    size: 20,
+                    color: AppColors.textSecondary,
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+          const Spacer(),
+          PopupMenuButton<_TaskSort>(
+            key: const Key('task-sort-menu'),
+            tooltip: 'Sort tasks',
+            onSelected: onSortChanged,
+            itemBuilder: (context) => [
+              for (final option in _TaskSort.values)
+                PopupMenuItem(value: option, child: Text(_sortLabel(option))),
+            ],
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                border: Border.all(color: AppColors.border),
+                borderRadius: BorderRadius.circular(AppRadii.feature),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.sort_rounded,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    _sortLabel(sort),
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -19,30 +19,39 @@ enum TaskFilter {
 }
 
 class TaskItem {
+  static const defaultDurationMinutes = 30;
+
   const TaskItem({
     required this.id,
     required this.title,
     this.scheduledAt,
+    this.durationMinutes = defaultDurationMinutes,
     this.isCompleted = false,
   });
 
   final String id;
   final String title;
   final DateTime? scheduledAt;
+  final int durationMinutes;
   final bool isCompleted;
 
-  TaskItem copyWith({required String title, required DateTime? scheduledAt}) =>
-      TaskItem(
-        id: id,
-        title: title,
-        scheduledAt: scheduledAt,
-        isCompleted: isCompleted,
-      );
+  TaskItem copyWith({
+    required String title,
+    required DateTime? scheduledAt,
+    int? durationMinutes,
+  }) => TaskItem(
+    id: id,
+    title: title,
+    scheduledAt: scheduledAt,
+    durationMinutes: durationMinutes ?? this.durationMinutes,
+    isCompleted: isCompleted,
+  );
 
   TaskItem withCompletion(bool value) => TaskItem(
     id: id,
     title: title,
     scheduledAt: scheduledAt,
+    durationMinutes: durationMinutes,
     isCompleted: value,
   );
 }
@@ -53,7 +62,11 @@ class TasksController extends Notifier<List<TaskItem>> {
   @override
   List<TaskItem> build() => const [];
 
-  void add({required String title, DateTime? scheduledAt}) {
+  void add({
+    required String title,
+    DateTime? scheduledAt,
+    int durationMinutes = TaskItem.defaultDurationMinutes,
+  }) {
     final normalizedTitle = title.trim();
     if (normalizedTitle.isEmpty) return;
 
@@ -63,6 +76,7 @@ class TasksController extends Notifier<List<TaskItem>> {
         id: '${DateTime.now().microsecondsSinceEpoch}-${_nextId++}',
         title: normalizedTitle,
         scheduledAt: scheduledAt,
+        durationMinutes: durationMinutes,
       ),
     ];
   }
@@ -71,6 +85,7 @@ class TasksController extends Notifier<List<TaskItem>> {
     String id, {
     required String title,
     required DateTime? scheduledAt,
+    int? durationMinutes,
   }) {
     final normalizedTitle = title.trim();
     if (normalizedTitle.isEmpty) return;
@@ -78,7 +93,29 @@ class TasksController extends Notifier<List<TaskItem>> {
     state = [
       for (final task in state)
         if (task.id == id)
-          task.copyWith(title: normalizedTitle, scheduledAt: scheduledAt)
+          task.copyWith(
+            title: normalizedTitle,
+            scheduledAt: scheduledAt,
+            durationMinutes: durationMinutes,
+          )
+        else
+          task,
+    ];
+  }
+
+  void reschedule(
+    String id, {
+    required DateTime scheduledAt,
+    required int durationMinutes,
+  }) {
+    state = [
+      for (final task in state)
+        if (task.id == id)
+          task.copyWith(
+            title: task.title,
+            scheduledAt: scheduledAt,
+            durationMinutes: durationMinutes,
+          )
         else
           task,
     ];

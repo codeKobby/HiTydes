@@ -6,6 +6,7 @@ import 'package:hitydes/app.dart';
 import 'package:hitydes/core/navigation/app_shell.dart';
 import 'package:hitydes/core/theme/app_tokens.dart';
 import 'package:hitydes/features/home/presentation/selected_home_date_provider.dart';
+import 'package:hitydes/features/tasks/presentation/task_calendar_events.dart';
 import 'package:hitydes/features/tasks/presentation/tasks_controller.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
 
@@ -179,6 +180,8 @@ void main() {
       find.byKey(const Key('new-task-title')),
       'Plan weekly meals',
     );
+    tester.testTextInput.hide();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('save-task')));
     await tester.pumpAndSettle();
     expect(find.text('Plan weekly meals'), findsOneWidget);
@@ -222,64 +225,103 @@ void main() {
     expect(find.textContaining('2026'), findsNothing);
   });
 
-  testWidgets('Calendar is a separate page with its selected-day agenda', (
+  testWidgets('Calendar creates tasks and events in Syncfusion views', (
     tester,
   ) async {
-    await _pumpApp(tester);
+    await _pumpApp(tester, initialDate: DateTime(2026, 11, 27));
 
     await tester.tap(find.byKey(const ValueKey('nav-tasks')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('task-month-calendar')), findsNothing);
+    expect(find.byKey(const Key('task-syncfusion-calendar')), findsNothing);
     expect(find.byKey(const Key('task-search')), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('add-task-fab')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('new-task-title')),
-      'Call the dentist',
-    );
-    await tester.tap(find.byKey(const Key('save-task')));
-    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('open-task-calendar')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('task-calendar-title')), findsOneWidget);
-    expect(find.byKey(const Key('task-month-calendar')), findsOneWidget);
     expect(find.byType(SfCalendar), findsOneWidget);
-    expect(find.byKey(const Key('calendar-agenda-title')), findsOneWidget);
-    expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
-    expect(find.text('Call the dentist'), findsOneWidget);
-
-    await tester.tap(find.text('Timeline'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('calendar-timeline-date')), findsOneWidget);
-    expect(find.byKey(const Key('calendar-timeline-anytime')), findsOneWidget);
-    expect(find.text('Call the dentist'), findsOneWidget);
     expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
 
-    await tester.tap(find.text('Month'));
+    final calendar = tester.widget<SfCalendar>(find.byType(SfCalendar));
+    expect(calendar.allowedViews, contains(CalendarView.day));
+    expect(calendar.allowedViews, contains(CalendarView.schedule));
+    expect(calendar.allowedViews, contains(CalendarView.timelineWeek));
+    expect(calendar.allowedViews, contains(CalendarView.timelineMonth));
+    expect(calendar.monthViewSettings.showAgenda, isTrue);
+    expect(
+      calendar.monthViewSettings.appointmentDisplayMode,
+      MonthAppointmentDisplayMode.appointment,
+    );
+
+    await tester.tap(find.byKey(const Key('calendar-add-task')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('task-month-calendar')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('calendar-task-title')),
+      'Call the dentist',
+    );
+    tester.testTextInput.hide();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('save-calendar-task')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('New task'), findsNothing);
+    expect(
+      tester
+          .widget<SfCalendar>(find.byType(SfCalendar))
+          .dataSource!
+          .appointments!
+          .cast<Appointment>()
+          .any((appointment) => appointment.subject == 'Call the dentist'),
+      isTrue,
+    );
+
+    await tester.tap(find.byKey(const Key('calendar-add-event')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('calendar-event-title')),
+      'Planning session',
+    );
+    tester.testTextInput.hide();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('save-calendar-event')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<SfCalendar>(find.byType(SfCalendar))
+          .dataSource!
+          .appointments!
+          .cast<Appointment>()
+          .any((appointment) => appointment.subject == 'Planning session'),
+      isTrue,
+    );
 
     await tester.tap(find.byTooltip('Back to tasks'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('tasks-title')), findsOneWidget);
   });
 
-  testWidgets('Month view maps scheduled incomplete tasks as date markers', (
+  testWidgets('Calendar maps tasks and events to Syncfusion appointments', (
     tester,
   ) async {
     final scheduledTask = TaskItem(
       id: 'scheduled-task',
       title: 'Prepare presentation',
       scheduledAt: DateTime(2026, 11, 27, 9),
+      durationMinutes: 45,
+    );
+    final calendarEvent = CalendarEvent(
+      id: 'planning-session',
+      title: 'Planning session',
+      startAt: DateTime(2026, 11, 27, 10),
+      endAt: DateTime(2026, 11, 27, 11),
+      notes: 'Review the weekly plan.',
     );
 
     await _pumpApp(
       tester,
       initialDate: DateTime(2026, 11, 27),
+      initialEvents: [calendarEvent],
       initialTasks: [
         scheduledTask,
         const TaskItem(id: 'anytime-task', title: 'Read notes'),
@@ -299,11 +341,22 @@ void main() {
 
     final calendar = tester.widget<SfCalendar>(find.byType(SfCalendar));
     final dataSource = calendar.dataSource!;
-    expect(dataSource.appointments, hasLength(1));
-    expect(dataSource.appointments!.single, same(scheduledTask));
-    expect(dataSource.getStartTime(0), DateTime(2026, 11, 27));
-    expect(dataSource.getEndTime(0), DateTime(2026, 11, 27, 0, 1));
-    expect(dataSource.isAllDay(0), isTrue);
+    expect(dataSource.appointments, hasLength(2));
+    final appointments = dataSource.appointments!.cast<Appointment>();
+    final taskAppointment = appointments.singleWhere(
+      (appointment) => appointment.id == 'task:scheduled-task',
+    );
+    final eventAppointment = appointments.singleWhere(
+      (appointment) => appointment.id == 'event:planning-session',
+    );
+    expect(taskAppointment.subject, scheduledTask.title);
+    expect(taskAppointment.startTime, scheduledTask.scheduledAt);
+    expect(taskAppointment.endTime, DateTime(2026, 11, 27, 9, 45));
+    expect(taskAppointment.isAllDay, isFalse);
+    expect(eventAppointment.subject, calendarEvent.title);
+    expect(eventAppointment.startTime, calendarEvent.startAt);
+    expect(eventAppointment.endTime, calendarEvent.endAt);
+    expect(eventAppointment.color, AppColors.secondary);
   });
 
   testWidgets('Home header actions open honest placeholder screens', (
@@ -526,6 +579,7 @@ Future<void> _pumpApp(
   Size size = const Size(390, 844),
   DateTime? initialDate,
   List<TaskItem>? initialTasks,
+  List<CalendarEvent>? initialEvents,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -541,6 +595,10 @@ Future<void> _pumpApp(
           ),
         if (initialTasks != null)
           tasksProvider.overrideWith(() => _FixedTasksController(initialTasks)),
+        if (initialEvents != null)
+          calendarEventsProvider.overrideWith(
+            () => _FixedCalendarEventsController(initialEvents),
+          ),
       ],
       child: const HitydesApp(),
     ),
@@ -561,6 +619,15 @@ class _FixedSelectedHomeDateNotifier extends SelectedHomeDateNotifier {
   @override
   DateTime build() =>
       DateTime(initialDate.year, initialDate.month, initialDate.day);
+}
+
+class _FixedCalendarEventsController extends CalendarEventsController {
+  _FixedCalendarEventsController(this.initialEvents);
+
+  final List<CalendarEvent> initialEvents;
+
+  @override
+  List<CalendarEvent> build() => initialEvents;
 }
 
 class _FixedTasksController extends TasksController {
