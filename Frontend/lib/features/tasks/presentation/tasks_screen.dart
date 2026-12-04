@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -119,7 +120,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             elevation: 4,
             shape: const CircleBorder(),
             onPressed: () => _editTask(),
-            child: const Icon(Icons.add, size: 30),
+            child: const AppIcon(AppIcons.add, size: 30),
           ),
         ),
       ),
@@ -261,7 +262,7 @@ class _TasksHeader extends StatelessWidget {
             key: const Key('open-task-calendar'),
             tooltip: 'Calendar',
             onPressed: onCalendar,
-            icon: const Icon(Icons.calendar_month_outlined),
+            icon: const AppIcon(AppIcons.calendarMonth),
           ),
         ),
       ],
@@ -315,7 +316,7 @@ class _TaskFilters extends StatelessWidget {
             ],
             child: Container(
               constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 border: Border.all(color: AppColors.border),
@@ -351,8 +352,8 @@ class _TaskFilters extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xxs),
-                  const Icon(
-                    Icons.keyboard_arrow_down,
+                  const AppIcon(
+                    AppIcons.chevronDown,
                     size: 20,
                     color: AppColors.textSecondary,
                   ),
@@ -371,7 +372,7 @@ class _TaskFilters extends StatelessWidget {
             ],
             child: Container(
               constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 border: Border.all(color: AppColors.border),
@@ -380,8 +381,8 @@ class _TaskFilters extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    Icons.sort_rounded,
+                  const AppIcon(
+                    AppIcons.sort,
                     size: 18,
                     color: AppColors.textSecondary,
                   ),
@@ -416,7 +417,7 @@ class _TaskSearchField extends StatelessWidget {
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: 'Search tasks...',
-        prefixIcon: const Icon(Icons.search),
+        prefixIcon: const AppIcon(AppIcons.search),
         filled: true,
         fillColor: AppColors.surface,
         border: OutlineInputBorder(
@@ -555,14 +556,16 @@ class _TaskRow extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        _TaskScheduleBadge(
-                          label: scheduleLabel,
-                          scheduled: scheduledAt != null,
+                        Flexible(
+                          child: _TaskScheduleBadge(
+                            label: scheduleLabel,
+                            scheduled: scheduledAt != null,
+                          ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: AppSpacing.xs),
                         PopupMenuButton<String>(
                           tooltip: 'Task actions',
-                          icon: const Icon(Icons.more_vert),
+                          icon: const AppIcon(AppIcons.more),
                           iconSize: 20,
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints.tightFor(
@@ -633,19 +636,24 @@ class _TaskScheduleBadge extends StatelessWidget {
         ? AppColors.primarySubtle
         : AppColors.background;
 
-    return Container(
-      constraints: const BoxConstraints(minHeight: 28),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(AppRadii.feature),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: foreground,
-          fontWeight: FontWeight.w600,
+    return Tooltip(
+      message: label,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 28),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(AppRadii.feature),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: foreground,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -688,8 +696,8 @@ class _TasksEmptyState extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const Icon(
-            Icons.checklist_outlined,
+          const AppIcon(
+            AppIcons.taskList,
             size: 30,
             color: AppColors.textSecondary,
           ),
@@ -835,7 +843,7 @@ class _TaskEditorDialogState extends State<_TaskEditorDialog> {
                 OutlinedButton.icon(
                   key: const Key('choose-task-time'),
                   onPressed: _chooseDateTime,
-                  icon: const Icon(Icons.event_outlined),
+                  icon: const AppIcon(AppIcons.calendar),
                   label: Text(
                     _scheduledAt == null
                         ? 'Choose date and time'

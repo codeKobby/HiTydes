@@ -1,8 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/goals/presentation/goals_screen.dart';
+import '../../features/insights/presentation/insights_screen.dart';
 import '../../features/placeholders/presentation/placeholder_screens.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/tasks/presentation/task_calendar_screen.dart';
@@ -43,7 +45,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/insights',
                 name: 'insights',
-                builder: (context, state) => const InsightsPlaceholderScreen(),
+                builder: (context, state) => InsightsScreen(
+                  section: InsightsSection.fromValue(
+                    state.uri.queryParameters['section'],
+                  ),
+                ),
               ),
             ],
           ),
@@ -52,7 +58,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/goals',
                 name: 'goals',
-                builder: (context, state) => GoalsPlaceholderScreen(
+                builder: (context, state) => GoalsScreen(
                   section: GoalsSection.fromValue(
                     state.uri.queryParameters['section'],
                   ),
@@ -83,7 +89,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const UtilityPlaceholderScreen(
           title: 'Notifications',
           message: 'You have no notifications.',
-          icon: Icons.notifications_none_outlined,
+          icon: AppIcons.notification,
         ),
       ),
       GoRoute(
@@ -92,7 +98,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const UtilityPlaceholderScreen(
           title: 'Needs your input',
           message: 'Nothing needs your input right now.',
-          icon: Icons.mark_email_read_outlined,
+          icon: AppIcons.mailRead,
         ),
       ),
       GoRoute(
@@ -101,7 +107,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const UtilityPlaceholderScreen(
           title: 'Profile',
           message: 'Profile details will be available in a later slice.',
-          icon: Icons.person_outline,
+          icon: AppIcons.profile,
         ),
       ),
     ],

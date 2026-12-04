@@ -51,3 +51,5 @@ The bottom navigation and sidebar belong to the five primary destinations. Inner
 
 ## Implementation rule
 Do not invent a new style for an individual screen. Update tokens or reusable components when a genuine system-level change is needed.
+
+App-supplied icon glyphs use `iconify_flutter_plus` with the Mingcute line set. Primary navigation uses the matching filled variant for the selected destination. Use `AppIcon` and `AppIcons` from `Frontend/lib/core/icons/app_icon.dart` so icon choice, sizing, and theme color stay consistent. Material components may continue to draw their own built-in icons.

@@ -6,6 +6,7 @@ import 'package:hitydes/app.dart';
 import 'package:hitydes/core/navigation/app_shell.dart';
 import 'package:hitydes/core/theme/app_tokens.dart';
 import 'package:hitydes/features/home/presentation/selected_home_date_provider.dart';
+import 'package:hitydes/features/insights/presentation/insights_overview.dart';
 import 'package:hitydes/features/tasks/presentation/task_calendar_events.dart';
 import 'package:hitydes/features/tasks/presentation/tasks_controller.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
@@ -135,10 +136,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nav-insights')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
-    expect(
-      find.text('There are no observations to review yet.'),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('insights-title')), findsOneWidget);
+    expect(find.text('Life Systems Map'), findsOneWidget);
+    expect(find.text('No systems to map yet'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('nav-goals')));
     await tester.pumpAndSettle();
@@ -161,6 +161,156 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('tasks-title')), findsOneWidget);
     expect(find.text('No tasks for this date'), findsOneWidget);
+  });
+
+  testWidgets('Insights Overview shows honest empty states for all sections', (
+    tester,
+  ) async {
+    await _pumpApp(tester, size: const Size(390, 844));
+
+    await tester.tap(find.byKey(const ValueKey('nav-insights')));
+    await tester.pumpAndSettle();
+
+    for (final title in [
+      'Life Systems Map',
+      'Personal Rhythm',
+      'Active Systems',
+      'Emerging Patterns',
+      'Capacity & Resources',
+      'Notable Discoveries',
+    ]) {
+      expect(find.text(title), findsOneWidget);
+    }
+
+    expect(find.byKey(const Key('life-map-empty')), findsOneWidget);
+    expect(find.byKey(const Key('rhythm-chart-empty')), findsOneWidget);
+    expect(find.text('No rhythm data for this range yet'), findsOneWidget);
+    expect(find.text('No active systems yet'), findsOneWidget);
+    expect(find.text('No patterns to review yet'), findsOneWidget);
+    expect(find.text('Capacity is not available yet'), findsOneWidget);
+    expect(find.text('Nothing notable to surface yet'), findsOneWidget);
+    expect(find.text('92% Confidence'), findsNothing);
+    expect(find.text('94% consistency'), findsNothing);
+    expect(find.text('38h / 45h'), findsNothing);
+    expect(find.text('Morning Deep Work'), findsNothing);
+    expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
+  });
+
+  testWidgets('Insights secondary destinations navigate and keep the shell', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('nav-insights')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Systems').first);
+    await tester.pumpAndSettle();
+    expect(find.text('No systems to explore yet'), findsOneWidget);
+    expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
+
+    await tester.tap(find.text('Go to Goals systems'));
+    await tester.pumpAndSettle();
+    expect(find.text('Goals and systems'), findsOneWidget);
+    expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('nav-insights')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Patterns').first);
+    await tester.pumpAndSettle();
+    expect(find.text('No patterns to review yet'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Observations and interpretations will be shown separately.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
+  });
+
+  testWidgets('Invalid Insights section falls back to Overview', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+
+    final router = GoRouter.of(
+      tester.element(find.byKey(const Key('home-greeting'))),
+    );
+    router.go('/insights?section=unknown');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Life Systems Map'), findsOneWidget);
+    expect(find.text('No systems to map yet'), findsOneWidget);
+  });
+
+  testWidgets('Personal Rhythm custom range can be selected and cancelled', (
+    tester,
+  ) async {
+    await _pumpApp(tester, size: const Size(390, 844));
+    await tester.tap(find.byKey(const ValueKey('nav-insights')));
+    await tester.pumpAndSettle();
+
+    final selector = find.byKey(const Key('rhythm-range-selector'));
+    var rangeSelector = tester.widget<SegmentedButton<RhythmRange>>(selector);
+    expect(rangeSelector.selected, {RhythmRange.week});
+
+    await tester.ensureVisible(find.text('Day'));
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+    rangeSelector = tester.widget<SegmentedButton<RhythmRange>>(selector);
+    expect(rangeSelector.selected, {RhythmRange.day});
+
+    await tester.ensureVisible(find.text('Custom'));
+    await tester.tap(find.text('Custom'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DateRangePickerDialog), findsOneWidget);
+
+    final today = DateUtils.dateOnly(DateTime.now());
+    final localizations = MaterialLocalizations.of(
+      tester.element(find.byType(DateRangePickerDialog)),
+    );
+    final todayFinder = find.bySemanticsLabel(
+      RegExp(RegExp.escape(localizations.formatFullDate(today))),
+    );
+    expect(todayFinder, findsWidgets);
+    await tester.tap(todayFinder.first);
+    await tester.pumpAndSettle();
+    await tester.tap(todayFinder.first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(localizations.saveButtonLabel));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('rhythm-custom-range-label')), findsOneWidget);
+    rangeSelector = tester.widget<SegmentedButton<RhythmRange>>(selector);
+    expect(rangeSelector.selected, {RhythmRange.custom});
+
+    await tester.ensureVisible(find.text('Week'));
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Custom'));
+    await tester.tap(find.text('Custom'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DateRangePickerDialog), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    rangeSelector = tester.widget<SegmentedButton<RhythmRange>>(selector);
+    expect(rangeSelector.selected, {RhythmRange.week});
+    expect(find.byKey(const Key('rhythm-custom-range-label')), findsNothing);
+  });
+
+  testWidgets('Insights fits compact and expanded layouts', (tester) async {
+    await _pumpApp(tester, size: const Size(320, 800));
+    await tester.tap(find.byKey(const ValueKey('nav-insights')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    tester.view.physicalSize = const Size(1280, 900);
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
+    expect(find.text('Life Systems Map'), findsOneWidget);
+    expect(find.text('Personal Rhythm'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Tasks starts empty and can capture and complete a task', (
@@ -244,16 +394,17 @@ void main() {
     expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
 
     final calendar = tester.widget<SfCalendar>(find.byType(SfCalendar));
-    expect(calendar.allowedViews, contains(CalendarView.day));
-    expect(calendar.allowedViews, contains(CalendarView.schedule));
-    expect(calendar.allowedViews, contains(CalendarView.timelineWeek));
-    expect(calendar.allowedViews, contains(CalendarView.timelineMonth));
+    expect(calendar.view, CalendarView.month);
+    expect(calendar.appointmentBuilder, isNotNull);
     expect(calendar.monthViewSettings.showAgenda, isTrue);
+    expect(calendar.monthViewSettings.appointmentDisplayCount, 3);
     expect(
       calendar.monthViewSettings.appointmentDisplayMode,
       MonthAppointmentDisplayMode.appointment,
     );
 
+    await tester.tap(find.byKey(const Key('calendar-add')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('calendar-add-task')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -276,6 +427,8 @@ void main() {
       isTrue,
     );
 
+    await tester.tap(find.byKey(const Key('calendar-add')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('calendar-add-event')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -304,24 +457,39 @@ void main() {
   testWidgets('Calendar maps tasks and events to Syncfusion appointments', (
     tester,
   ) async {
+    final now = DateTime.now();
+    final selectedDay = DateTime(now.year, now.month, now.day);
     final scheduledTask = TaskItem(
       id: 'scheduled-task',
       title: 'Prepare presentation',
-      scheduledAt: DateTime(2026, 11, 27, 9),
+      scheduledAt: selectedDay.add(const Duration(hours: 9)),
       durationMinutes: 45,
     );
     final calendarEvent = CalendarEvent(
       id: 'planning-session',
       title: 'Planning session',
-      startAt: DateTime(2026, 11, 27, 10),
-      endAt: DateTime(2026, 11, 27, 11),
+      startAt: selectedDay.add(const Duration(hours: 9)),
+      endAt: selectedDay.add(const Duration(hours: 10)),
       notes: 'Review the weekly plan.',
+    );
+    final secondEvent = CalendarEvent(
+      id: 'dentist-appointment',
+      title: 'Dentist appointment',
+      startAt: selectedDay.add(const Duration(hours: 9)),
+      endAt: selectedDay.add(const Duration(hours: 10)),
+    );
+    final thirdEvent = CalendarEvent(
+      id: 'team-check-in',
+      title: 'Team check-in',
+      startAt: selectedDay.add(const Duration(hours: 9)),
+      endAt: selectedDay.add(const Duration(hours: 10)),
     );
 
     await _pumpApp(
       tester,
-      initialDate: DateTime(2026, 11, 27),
-      initialEvents: [calendarEvent],
+      size: const Size(320, 760),
+      initialDate: selectedDay,
+      initialEvents: [calendarEvent, secondEvent, thirdEvent],
       initialTasks: [
         scheduledTask,
         const TaskItem(id: 'anytime-task', title: 'Read notes'),
@@ -338,10 +506,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('open-task-calendar')));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
     final calendar = tester.widget<SfCalendar>(find.byType(SfCalendar));
     final dataSource = calendar.dataSource!;
-    expect(dataSource.appointments, hasLength(2));
+    expect(dataSource.appointments, hasLength(4));
     final appointments = dataSource.appointments!.cast<Appointment>();
     final taskAppointment = appointments.singleWhere(
       (appointment) => appointment.id == 'task:scheduled-task',
@@ -351,12 +520,134 @@ void main() {
     );
     expect(taskAppointment.subject, scheduledTask.title);
     expect(taskAppointment.startTime, scheduledTask.scheduledAt);
-    expect(taskAppointment.endTime, DateTime(2026, 11, 27, 9, 45));
+    expect(
+      taskAppointment.endTime,
+      selectedDay.add(const Duration(hours: 9, minutes: 45)),
+    );
     expect(taskAppointment.isAllDay, isFalse);
     expect(eventAppointment.subject, calendarEvent.title);
     expect(eventAppointment.startTime, calendarEvent.startAt);
     expect(eventAppointment.endTime, calendarEvent.endAt);
     expect(eventAppointment.color, AppColors.secondary);
+    expect(find.textContaining('3 events'), findsOneWidget);
+    expect(find.textContaining('1 task'), findsOneWidget);
+    expect(find.textContaining('more'), findsWidgets);
+    expect(find.text('Prepare presentation'), findsWidgets);
+
+    await tester.tap(find.text('Tasks'));
+    await tester.pumpAndSettle();
+    var filteredAppointments = tester
+        .widget<SfCalendar>(find.byType(SfCalendar))
+        .dataSource!
+        .appointments!
+        .cast<Appointment>();
+    expect(filteredAppointments, hasLength(1));
+    expect(filteredAppointments.single.id, 'task:scheduled-task');
+
+    await tester.tap(find.text('Events'));
+    await tester.pumpAndSettle();
+    filteredAppointments = tester
+        .widget<SfCalendar>(find.byType(SfCalendar))
+        .dataSource!
+        .appointments!
+        .cast<Appointment>();
+    expect(filteredAppointments, hasLength(3));
+    expect(
+      filteredAppointments.every(
+        (item) => item.id.toString().startsWith('event:'),
+      ),
+      isTrue,
+    );
+
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('calendar-view-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Week').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SfCalendar>(find.byType(SfCalendar)).view,
+      CalendarView.week,
+    );
+
+    await tester.tap(find.byKey(const Key('calendar-view-all')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SfCalendar>(find.byType(SfCalendar)).view,
+      CalendarView.schedule,
+    );
+  });
+
+  testWidgets('Calendar task actions edit and complete scheduled tasks', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final selectedDay = DateTime(now.year, now.month, now.day);
+    await _pumpApp(
+      tester,
+      initialDate: selectedDay,
+      initialTasks: [
+        TaskItem(
+          id: 'calendar-task',
+          title: 'Prepare presentation',
+          scheduledAt: selectedDay.add(const Duration(hours: 9)),
+          durationMinutes: 45,
+        ),
+      ],
+    );
+
+    await tester.tap(find.byKey(const ValueKey('nav-tasks')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open-task-calendar')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<SfCalendar>(find.byType(SfCalendar))
+          .dataSource!
+          .appointments,
+      hasLength(1),
+    );
+    await tester.tap(find.byKey(const Key('calendar-view-all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Prepare presentation').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Mark complete'), findsOneWidget);
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit task'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('calendar-task-title')),
+      'Prepare final presentation',
+    );
+    tester.testTextInput.hide();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('save-calendar-task')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1 task'), findsOneWidget);
+    expect(
+      tester
+          .widget<SfCalendar>(find.byType(SfCalendar))
+          .dataSource!
+          .appointments!
+          .cast<Appointment>()
+          .single
+          .subject,
+      'Prepare final presentation',
+    );
+
+    await tester.tap(find.text('Prepare final presentation').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark complete'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<SfCalendar>(find.byType(SfCalendar))
+          .dataSource!
+          .appointments,
+      isEmpty,
+    );
+    expect(find.textContaining('0 tasks'), findsOneWidget);
   });
 
   testWidgets('Home header actions open honest placeholder screens', (
@@ -394,7 +685,10 @@ void main() {
         .first;
     final needsInputRect = tester.getRect(needsInputButton);
     final notificationsRect = tester.getRect(notificationsButton);
-    expect(notificationsRect.left - needsInputRect.right, AppSpacing.xs);
+    expect(
+      notificationsRect.left - needsInputRect.right,
+      AppSpacing.xs,
+    );
 
     await tester.tap(find.byTooltip('Notifications'));
     await tester.pumpAndSettle();

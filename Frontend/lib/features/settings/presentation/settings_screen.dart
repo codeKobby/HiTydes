@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_tokens.dart';
@@ -76,8 +77,8 @@ class SettingsScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const Icon(
-                        Icons.chevron_right,
+                      const AppIcon(
+                        AppIcons.chevronRight,
                         color: AppColors.textSecondary,
                       ),
                     ],

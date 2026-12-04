@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:go_router/go_router.dart';
 
 import '../theme/app_tokens.dart';
@@ -9,11 +10,31 @@ class AppShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
   static const destinations = <_Destination>[
-    _Destination(label: 'Home', icon: Icons.home_outlined),
-    _Destination(label: 'Tasks', icon: Icons.checklist_outlined),
-    _Destination(label: 'Insights', icon: Icons.insights_outlined),
-    _Destination(label: 'Goals', icon: Icons.flag_outlined),
-    _Destination(label: 'Settings', icon: Icons.settings_outlined),
+    _Destination(
+      label: 'Home',
+      icon: AppIcons.home,
+      selectedIcon: AppIcons.homeSelected,
+    ),
+    _Destination(
+      label: 'Tasks',
+      icon: AppIcons.taskList,
+      selectedIcon: AppIcons.taskListSelected,
+    ),
+    _Destination(
+      label: 'Insights',
+      icon: AppIcons.insights,
+      selectedIcon: AppIcons.insightsSelected,
+    ),
+    _Destination(
+      label: 'Goals',
+      icon: AppIcons.flag,
+      selectedIcon: AppIcons.flagSelected,
+    ),
+    _Destination(
+      label: 'Settings',
+      icon: AppIcons.settings,
+      selectedIcon: AppIcons.settingsSelected,
+    ),
   ];
 
   void _selectDestination(int index) {
@@ -176,8 +197,10 @@ class _BottomNavigationItem extends StatelessWidget {
                       SizedBox(
                         width: 44,
                         height: 32,
-                        child: Icon(
-                          destination.icon,
+                        child: AppIcon(
+                          selected
+                              ? destination.selectedIcon
+                              : destination.icon,
                           size: 24,
                           color: foregroundColor,
                         ),
@@ -250,8 +273,8 @@ class _Sidebar extends StatelessWidget {
               destinations: [
                 for (final destination in destinations)
                   NavigationRailDestination(
-                    icon: Icon(destination.icon),
-                    selectedIcon: Icon(destination.icon),
+                    icon: AppIcon(destination.icon),
+                    selectedIcon: AppIcon(destination.selectedIcon),
                     label: Text(destination.label),
                   ),
               ],
@@ -264,8 +287,13 @@ class _Sidebar extends StatelessWidget {
 }
 
 class _Destination {
-  const _Destination({required this.label, required this.icon});
+  const _Destination({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+  });
 
   final String label;
-  final IconData icon;
+  final String icon;
+  final String selectedIcon;
 }

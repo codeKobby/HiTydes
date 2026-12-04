@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../tasks/presentation/task_date_format.dart';
 import '../../tasks/presentation/tasks_controller.dart';
 import 'selected_home_date_provider.dart';
 
@@ -48,7 +50,7 @@ class HomeScreen extends ConsumerWidget {
                 Text(
                   isToday
                       ? "Today's activities"
-                      : 'Activities for ${localizations.formatFullDate(selectedDate)}',
+                      : 'Activities for ${formatTaskDateLabel(selectedDate, localizations)}',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
@@ -88,7 +90,7 @@ class _HomeGreeting extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xxs),
         Text(
-          localizations.formatFullDate(selectedDate),
+          formatTaskDateLabel(selectedDate, localizations),
           style: Theme.of(
             context,
           ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
@@ -118,13 +120,15 @@ class _HomeHeader extends StatelessWidget {
         _HeaderAction(
           tooltip: 'Needs your input',
           onPressed: () => context.push('/needs-input'),
-          icon: Icons.help_outline_rounded,
+          icon: AppIcons.help,
+          iconOffsetX: 4,
         ),
         const SizedBox(width: AppSpacing.xs),
         _HeaderAction(
           tooltip: 'Notifications',
           onPressed: () => context.push('/notifications'),
-          icon: Icons.notifications_outlined,
+          icon: AppIcons.notification,
+          iconOffsetX: -4,
         ),
       ],
     );
@@ -136,11 +140,13 @@ class _HeaderAction extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     required this.icon,
+    this.iconOffsetX = 0,
   });
 
   final String tooltip;
   final VoidCallback onPressed;
-  final IconData icon;
+  final String icon;
+  final double iconOffsetX;
 
   @override
   Widget build(BuildContext context) {
@@ -155,7 +161,10 @@ class _HeaderAction extends StatelessWidget {
         foregroundColor: AppColors.textSecondary,
         shape: const CircleBorder(),
       ),
-      icon: Icon(icon),
+      icon: Transform.translate(
+        offset: Offset(iconOffsetX, 0),
+        child: AppIcon(icon),
+      ),
     );
   }
 }
@@ -579,8 +588,8 @@ class _ActivitiesEmptyState extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: const Icon(
-                  Icons.event_note_outlined,
+                child: const AppIcon(
+                  AppIcons.calendarMonth,
                   size: 24,
                   color: AppColors.primary,
                 ),
@@ -612,7 +621,7 @@ class _ActivitiesEmptyState extends StatelessWidget {
           TextButton.icon(
             key: const Key('open-tasks-from-empty'),
             onPressed: () => context.go('/tasks'),
-            icon: const Icon(Icons.checklist_outlined, size: 20),
+            icon: const AppIcon(AppIcons.taskList, size: 20),
             label: const Text('View tasks'),
           ),
         ],

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:hitydes/core/icons/app_icon.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import 'task_calendar_events.dart';
@@ -313,15 +314,18 @@ class CalendarTaskDraft {
 Future<CalendarTaskDraft?> showCalendarTaskEditor(
   BuildContext context, {
   required DateTime initialDate,
+  TaskItem? task,
 }) => showDialog<CalendarTaskDraft>(
   context: context,
-  builder: (context) => _CalendarTaskEditor(initialDate: initialDate),
+  builder: (context) =>
+      _CalendarTaskEditor(initialDate: initialDate, task: task),
 );
 
 class _CalendarTaskEditor extends StatefulWidget {
-  const _CalendarTaskEditor({required this.initialDate});
+  const _CalendarTaskEditor({required this.initialDate, this.task});
 
   final DateTime initialDate;
+  final TaskItem? task;
 
   @override
   State<_CalendarTaskEditor> createState() => _CalendarTaskEditorState();
@@ -335,8 +339,10 @@ class _CalendarTaskEditorState extends State<_CalendarTaskEditor> {
   @override
   void initState() {
     super.initState();
-    _scheduledAt = _initialStart(widget.initialDate);
-    _titleController = TextEditingController();
+    final task = widget.task;
+    _scheduledAt = task?.scheduledAt ?? _initialStart(widget.initialDate);
+    _durationMinutes = task?.durationMinutes ?? TaskItem.defaultDurationMinutes;
+    _titleController = TextEditingController(text: task?.title ?? '');
   }
 
   @override
@@ -386,7 +392,7 @@ class _CalendarTaskEditorState extends State<_CalendarTaskEditor> {
   Widget build(BuildContext context) {
     final localizations = MaterialLocalizations.of(context);
     return AlertDialog(
-      title: const Text('New task'),
+      title: Text(widget.task == null ? 'New task' : 'Edit task'),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
         child: SingleChildScrollView(
@@ -410,7 +416,7 @@ class _CalendarTaskEditorState extends State<_CalendarTaskEditor> {
               OutlinedButton.icon(
                 key: const Key('calendar-task-date-time'),
                 onPressed: _chooseDateTime,
-                icon: const Icon(Icons.event_outlined),
+                icon: const AppIcon(AppIcons.calendar),
                 label: Text(
                   '${localizations.formatMediumDate(_scheduledAt)} · '
                   '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(_scheduledAt))}',
