@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'app_tokens.dart';
 
 abstract final class AppTheme {
+  static const _buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppRadii.control)),
+  );
+
   static final ThemeData light = ThemeData(
     useMaterial3: true,
     colorScheme:
@@ -25,6 +29,58 @@ abstract final class AppTheme {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadii.surface),
         side: const BorderSide(color: AppColors.border),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        foregroundColor: AppColors.surface,
+        backgroundColor: AppColors.primary,
+        disabledForegroundColor: AppColors.textPrimary,
+        disabledBackgroundColor: AppColors.disabled,
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
+        shape: _buttonShape,
+        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        elevation: 0,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        disabledForegroundColor: AppColors.disabled,
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
+        side: const BorderSide(color: AppColors.border),
+        shape: _buttonShape,
+        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        disabledForegroundColor: AppColors.disabled,
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
+        shape: _buttonShape,
+        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        foregroundColor: AppColors.textSecondary,
+        disabledForegroundColor: AppColors.disabled,
+        minimumSize: const Size.square(48),
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        shape: _buttonShape,
       ),
     ),
     appBarTheme: const AppBarTheme(

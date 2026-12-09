@@ -43,9 +43,13 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth < AppBreakpoints.contentMaxWidth
-            ? constraints.maxWidth
+        final contentMaxWidth =
+            constraints.maxWidth < AppBreakpoints.expandedNavigation
+            ? 430.0
             : AppBreakpoints.contentMaxWidth;
+        final width = constraints.maxWidth < contentMaxWidth
+            ? constraints.maxWidth
+            : contentMaxWidth;
 
         return Center(
           child: SizedBox(
@@ -250,8 +254,14 @@ class _GoalsHeader extends StatelessWidget {
           ),
         ),
         PopupMenuButton<_GoalsHeaderAction>(
+          key: const Key('goals-header-action'),
           tooltip: 'Goal actions',
           onSelected: onAction,
+          iconColor: AppColors.textSecondary,
+          icon: Icon(
+            isSystems ? Icons.flag_outlined : Icons.hub_outlined,
+            size: 21,
+          ),
           itemBuilder: (context) => [
             if (!isSystems)
               const PopupMenuItem(
@@ -265,24 +275,6 @@ class _GoalsHeader extends StatelessWidget {
               child: Text(isSystems ? 'View goals' : 'View systems'),
             ),
           ],
-          child: Material(
-            color: AppColors.surface,
-            shape: const CircleBorder(
-              side: BorderSide(color: AppColors.border),
-            ),
-            elevation: 1,
-            shadowColor: AppColors.shadow,
-            child: SizedBox(
-              key: const Key('goals-header-action'),
-              width: 44,
-              height: 44,
-              child: Icon(
-                isSystems ? Icons.flag_outlined : Icons.hub_outlined,
-                size: 21,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
         ),
       ],
     );

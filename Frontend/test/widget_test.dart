@@ -9,7 +9,6 @@ import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:hitydes/core/navigation/app_shell.dart';
 import 'package:hitydes/core/theme/app_tokens.dart';
 import 'package:hitydes/features/home/presentation/selected_home_date_provider.dart';
-import 'package:hitydes/features/insights/presentation/insights_overview.dart';
 import 'package:hitydes/features/tasks/presentation/task_calendar_events.dart';
 import 'package:hitydes/features/tasks/presentation/tasks_controller.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
@@ -171,8 +170,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
     expect(find.byKey(const Key('insights-title')), findsOneWidget);
-    expect(find.text('Life Systems Map'), findsOneWidget);
-    expect(find.text('No systems to map yet'), findsOneWidget);
+    expect(find.text('No discoveries yet'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('nav-goals')));
     await tester.pumpAndSettle();
@@ -197,7 +195,7 @@ void main() {
     expect(find.text('No tasks for this date'), findsOneWidget);
   });
 
-  testWidgets('Insights Overview shows honest empty states for all sections', (
+  testWidgets('Insights maps current data sources to discoveries', (
     tester,
   ) async {
     await _pumpApp(tester, size: const Size(390, 844));
@@ -205,63 +203,46 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nav-insights')));
     await tester.pumpAndSettle();
 
-    for (final title in [
-      'Life Systems Map',
-      'Personal Rhythm',
-      'Active Systems',
-      'Emerging Patterns',
-      'Capacity & Resources',
-      'Notable Discoveries',
-    ]) {
-      expect(find.text(title), findsOneWidget);
-    }
-
-    expect(find.byKey(const Key('life-map-empty')), findsOneWidget);
-    expect(find.byKey(const Key('rhythm-chart-empty')), findsOneWidget);
-    expect(find.text('No rhythm data for this range yet'), findsOneWidget);
-    expect(find.text('No active systems yet'), findsOneWidget);
-    expect(find.text('No patterns to review yet'), findsOneWidget);
-    expect(find.text('Capacity is not available yet'), findsOneWidget);
-    expect(find.text('Nothing notable to surface yet'), findsOneWidget);
+    expect(find.byKey(const Key('insights-title')), findsOneWidget);
+    expect(find.text('No discoveries yet'), findsOneWidget);
+    expect(find.text('Goals'), findsOneWidget);
+    expect(find.text('Systems'), findsOneWidget);
+    expect(find.text('Tasks'), findsOneWidget);
+    expect(find.text('Patterns appear as evidence builds.'), findsNothing);
+    expect(find.text('Active goals'), findsNothing);
+    expect(find.text('Open tasks'), findsNothing);
+    expect(find.text('Overview'), findsNothing);
+    expect(find.text('Patterns'), findsNothing);
+    expect(
+      find.text(
+        'Explore the systems, rhythms, and conditions shaping your life.',
+      ),
+      findsNothing,
+    );
+    expect(find.text('No patterns to review yet'), findsNothing);
     expect(find.text('92% Confidence'), findsNothing);
     expect(find.text('94% consistency'), findsNothing);
     expect(find.text('38h / 45h'), findsNothing);
     expect(find.text('Morning Deep Work'), findsNothing);
     expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Insights secondary destinations navigate and keep the shell', (
-    tester,
-  ) async {
+  testWidgets('Insights system metric opens Goals Systems', (tester) async {
     await _pumpApp(tester);
     await tester.tap(find.byKey(const ValueKey('nav-insights')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Systems').first);
+    await tester.tap(find.byKey(const ValueKey('insights-source-systems')));
     await tester.pumpAndSettle();
-    expect(find.text('No systems to explore yet'), findsOneWidget);
-    expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
-
-    await tester.tap(find.text('Go to Goals systems'));
-    await tester.pumpAndSettle();
-    expect(find.text('Goals and systems'), findsOneWidget);
-    expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('nav-insights')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Patterns').first);
-    await tester.pumpAndSettle();
-    expect(find.text('No patterns to review yet'), findsOneWidget);
     expect(
-      find.textContaining(
-        'Observations and interpretations will be shown separately.',
-      ),
+      find.text('System management will be available in a later slice.'),
       findsOneWidget,
     );
     expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
   });
 
-  testWidgets('Invalid Insights section falls back to Overview', (
+  testWidgets('Legacy Insights section query keeps the discovery overview', (
     tester,
   ) async {
     await _pumpApp(tester);
@@ -272,64 +253,23 @@ void main() {
     router.go('/insights?section=unknown');
     await tester.pumpAndSettle();
 
-    expect(find.text('Life Systems Map'), findsOneWidget);
-    expect(find.text('No systems to map yet'), findsOneWidget);
+    expect(find.text('No discoveries yet'), findsOneWidget);
   });
 
-  testWidgets('Personal Rhythm custom range can be selected and cancelled', (
-    tester,
-  ) async {
+  testWidgets('Insights data nodes link to Goals and Tasks', (tester) async {
     await _pumpApp(tester, size: const Size(390, 844));
     await tester.tap(find.byKey(const ValueKey('nav-insights')));
     await tester.pumpAndSettle();
 
-    final selector = find.byKey(const Key('rhythm-range-selector'));
-    var rangeSelector = tester.widget<SegmentedButton<RhythmRange>>(selector);
-    expect(rangeSelector.selected, {RhythmRange.week});
+    await tester.tap(find.byKey(const ValueKey('insights-source-goals')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('goals-title')), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Day'));
-    await tester.tap(find.text('Day'));
+    await tester.tap(find.byKey(const ValueKey('nav-insights')));
     await tester.pumpAndSettle();
-    rangeSelector = tester.widget<SegmentedButton<RhythmRange>>(selector);
-    expect(rangeSelector.selected, {RhythmRange.day});
-
-    await tester.ensureVisible(find.text('Custom'));
-    await tester.tap(find.text('Custom'));
+    await tester.tap(find.byKey(const ValueKey('insights-source-tasks')));
     await tester.pumpAndSettle();
-    expect(find.byType(DateRangePickerDialog), findsOneWidget);
-
-    final today = DateUtils.dateOnly(DateTime.now());
-    final localizations = MaterialLocalizations.of(
-      tester.element(find.byType(DateRangePickerDialog)),
-    );
-    final todayFinder = find.bySemanticsLabel(
-      RegExp(RegExp.escape(localizations.formatFullDate(today))),
-    );
-    expect(todayFinder, findsWidgets);
-    await tester.tap(todayFinder.first);
-    await tester.pumpAndSettle();
-    await tester.tap(todayFinder.first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(localizations.saveButtonLabel));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('rhythm-custom-range-label')), findsOneWidget);
-    rangeSelector = tester.widget<SegmentedButton<RhythmRange>>(selector);
-    expect(rangeSelector.selected, {RhythmRange.custom});
-
-    await tester.ensureVisible(find.text('Week'));
-    await tester.tap(find.text('Week'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Custom'));
-    await tester.tap(find.text('Custom'));
-    await tester.pumpAndSettle();
-    expect(find.byType(DateRangePickerDialog), findsOneWidget);
-    await tester.tap(find.byTooltip('Close'));
-    await tester.pumpAndSettle();
-
-    rangeSelector = tester.widget<SegmentedButton<RhythmRange>>(selector);
-    expect(rangeSelector.selected, {RhythmRange.week});
-    expect(find.byKey(const Key('rhythm-custom-range-label')), findsNothing);
+    expect(find.byKey(const Key('tasks-title')), findsOneWidget);
   });
 
   testWidgets('Insights fits compact and expanded layouts', (tester) async {
@@ -342,8 +282,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
-    expect(find.text('Life Systems Map'), findsOneWidget);
-    expect(find.text('Personal Rhythm'), findsOneWidget);
+    expect(find.byKey(const ValueKey('insights-source-goals')), findsOneWidget);
+    expect(find.byKey(const ValueKey('insights-source-systems')), findsOneWidget);
+    expect(find.byKey(const ValueKey('insights-source-tasks')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

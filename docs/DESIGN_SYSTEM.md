@@ -49,6 +49,9 @@ Mobile navigation uses a white surface with cobalt active labels and a slim coba
 
 The bottom navigation and sidebar belong to the five primary destinations. Inner pages opened from those destinations, such as the task calendar, are pushed above the shell and do not show primary navigation.
 
+## Buttons
+Filled buttons use a cobalt surface and white label for primary actions. Outlined buttons use cobalt text for secondary actions, and text buttons are reserved for low-emphasis actions. These button types share the 8px control radius and 44px minimum height. Page-header icon actions are flat with transparent backgrounds, a 48px tap target, and the same radius. Disabled controls use the disabled token.
+
 ## Implementation rule
 Do not invent a new style for an individual screen. Update tokens or reusable components when a genuine system-level change is needed.
 

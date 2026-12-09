@@ -45,11 +45,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/insights',
                 name: 'insights',
-                builder: (context, state) => InsightsScreen(
-                  section: InsightsSection.fromValue(
-                    state.uri.queryParameters['section'],
-                  ),
-                ),
+                builder: (context, state) => const InsightsScreen(),
               ),
             ],
           ),

@@ -154,13 +154,6 @@ class _HeaderAction extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onPressed,
       iconSize: 24,
-      visualDensity: VisualDensity.standard,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-      style: IconButton.styleFrom(
-        foregroundColor: AppColors.textSecondary,
-        shape: const CircleBorder(),
-      ),
       icon: Transform.translate(
         offset: Offset(iconOffsetX, 0),
         child: AppIcon(icon),

@@ -250,20 +250,11 @@ class _TasksHeader extends StatelessWidget {
             ),
           ),
         ),
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.border),
-          ),
-          child: IconButton(
-            key: const Key('open-task-calendar'),
-            tooltip: 'Calendar',
-            onPressed: onCalendar,
-            icon: const AppIcon(AppIcons.calendarMonth),
-          ),
+        IconButton(
+          key: const Key('open-task-calendar'),
+          tooltip: 'Calendar',
+          onPressed: onCalendar,
+          icon: const AppIcon(AppIcons.calendarMonth),
         ),
       ],
     );
@@ -418,10 +409,10 @@ class _TaskSearchField extends StatelessWidget {
       decoration: InputDecoration(
         hintText: 'Search tasks...',
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        prefixIconConstraints: const BoxConstraints(
-          minWidth: 48,
-          minHeight: 48,
+        contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+        prefixIconConstraints: const BoxConstraints.tightFor(
+          width: 48,
+          height: 48,
         ),
         prefixIcon: const Center(
           child: AppIcon(
