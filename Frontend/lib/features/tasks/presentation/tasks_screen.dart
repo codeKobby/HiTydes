@@ -146,11 +146,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                     '/tasks/calendar?date=${_dateKey(_selectedDate)}',
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
                 _TaskSearchField(
                   onChanged: (value) => setState(() => _searchQuery = value),
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.sm),
                 _TaskFilters(
                   selected: _filter,
                   counts: _filterCounts(tasks),
@@ -158,7 +158,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                   sort: _sort,
                   onSortChanged: (sort) => setState(() => _sort = sort),
                 ),
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.md),
                 _TaskListPanel(
                   tasks: matchingTasks,
                   filter: _filter,
@@ -417,7 +417,19 @@ class _TaskSearchField extends StatelessWidget {
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: 'Search tasks...',
-        prefixIcon: const AppIcon(AppIcons.search),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 48,
+          minHeight: 48,
+        ),
+        prefixIcon: const Center(
+          child: AppIcon(
+            AppIcons.search,
+            size: 18,
+            color: AppColors.textSecondary,
+          ),
+        ),
         filled: true,
         fillColor: AppColors.surface,
         border: OutlineInputBorder(
@@ -688,7 +700,7 @@ class _TasksEmptyState extends StatelessWidget {
 
     return Container(
       key: const Key('tasks-empty-state'),
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadii.surface),
@@ -698,7 +710,7 @@ class _TasksEmptyState extends StatelessWidget {
         children: [
           const AppIcon(
             AppIcons.taskList,
-            size: 30,
+            size: 24,
             color: AppColors.textSecondary,
           ),
           const SizedBox(height: AppSpacing.sm),

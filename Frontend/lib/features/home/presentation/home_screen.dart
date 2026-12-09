@@ -37,7 +37,7 @@ class HomeScreen extends ConsumerWidget {
           ),
           children: [
             const _HomeHeader(),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.xs),
             _HomeGreeting(selectedDate: selectedDate),
             const SizedBox(height: AppSpacing.xl),
             const _WeekCalendar(),

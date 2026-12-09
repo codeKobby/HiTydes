@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,282 +23,472 @@ enum GoalsSection {
   }
 }
 
-class GoalsScreen extends ConsumerWidget {
+class GoalsScreen extends ConsumerStatefulWidget {
   const GoalsScreen({required this.section, super.key});
 
   final GoalsSection section;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final goals = ref.watch(goalsProvider);
+  ConsumerState<GoalsScreen> createState() => _GoalsScreenState();
+}
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: AppBreakpoints.contentMaxWidth,
-        ),
-        child: ListView(
-          key: const PageStorageKey<String>('goals-scroll'),
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.xl,
-          ),
-          children: [
-            _GoalsHeader(onAdd: () => _editGoal(context, ref)),
-            const SizedBox(height: AppSpacing.md),
-            _GoalsSectionNavigation(
-              selected: section,
-              onSelected: (next) => context.go('/goals?section=${next.value}'),
+class _GoalsScreenState extends ConsumerState<GoalsScreen> {
+  _GoalFilter _filter = _GoalFilter.active;
+  _GoalSort _sort = _GoalSort.importance;
+
+  @override
+  Widget build(BuildContext context) {
+    final goals = ref.watch(goalsProvider);
+    final visibleGoals = _filteredGoals(goals);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth < AppBreakpoints.contentMaxWidth
+            ? constraints.maxWidth
+            : AppBreakpoints.contentMaxWidth;
+
+        return Center(
+          child: SizedBox(
+            width: width,
+            child: ListView(
+              key: const PageStorageKey<String>('goals-scroll'),
+              padding: const EdgeInsets.fromLTRB(
+                20,
+                AppSpacing.sm,
+                20,
+                AppSpacing.xl,
+              ),
+              children: [
+                _GoalsHeader(
+                  title: widget.section == GoalsSection.systems
+                      ? 'Systems'
+                      : 'Goals',
+                  isSystems: widget.section == GoalsSection.systems,
+                  onAction: _handleHeaderAction,
+                ),
+                if (widget.section == GoalsSection.systems) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  const _SystemsEmptyState(),
+                ] else ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _GoalsSummary(goals: goals),
+                  const SizedBox(height: AppSpacing.md),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      _GoalFilterButton(
+                        selected: _filter,
+                        goals: goals,
+                        onSelected: (filter) =>
+                            setState(() => _filter = filter),
+                      ),
+                      _GoalSortButton(
+                        selected: _sort,
+                        onSelected: (sort) => setState(() => _sort = sort),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  if (visibleGoals.isEmpty)
+                    _GoalsEmptyCard(filter: _filter, onAdd: _openGoalEditor)
+                  else
+                    for (
+                      var index = 0;
+                      index < visibleGoals.length;
+                      index++
+                    ) ...[
+                      if (index > 0) const SizedBox(height: AppSpacing.md),
+                      _GoalCard(
+                        goal: visibleGoals[index],
+                        onEdit: () =>
+                            _openGoalEditor(goal: visibleGoals[index]),
+                        onViewSystems: _openSystems,
+                      ),
+                    ],
+                ],
+              ],
             ),
-            const SizedBox(height: AppSpacing.xl),
-            switch (section) {
-              GoalsSection.overview => _OverviewContent(
-                goals: goals,
-                onAdd: () => _editGoal(context, ref),
-                onEdit: (goal) => _editGoal(context, ref, goal: goal),
-                onDelete: (goal) => _confirmDelete(context, ref, goal),
-              ),
-              GoalsSection.goals => _GoalsContent(
-                goals: goals,
-                onAdd: () => _editGoal(context, ref),
-                onEdit: (goal) => _editGoal(context, ref, goal: goal),
-                onDelete: (goal) => _confirmDelete(context, ref, goal),
-              ),
-              GoalsSection.systems => const _SystemsContent(),
-            },
-          ],
+          ),
+        );
+      },
+    );
+  }
+
+  List<GoalItem> _filteredGoals(List<GoalItem> goals) {
+    final filtered = goals
+        .where(
+          (goal) => switch (_filter) {
+            _GoalFilter.all => true,
+            _GoalFilter.active => goal.status == GoalStatus.active,
+            _GoalFilter.completed => goal.status == GoalStatus.completed,
+            _GoalFilter.paused => goal.status == GoalStatus.paused,
+            _GoalFilter.deferred => goal.status == GoalStatus.deferred,
+            _GoalFilter.aspirational => goal.status == GoalStatus.aspirational,
+          },
+        )
+        .toList();
+
+    filtered.sort((first, second) {
+      final importanceOrder = first.importance.index.compareTo(
+        second.importance.index,
+      );
+      if (_sort == _GoalSort.importance && importanceOrder != 0) {
+        return importanceOrder;
+      }
+      return first.outcome.toLowerCase().compareTo(
+        second.outcome.toLowerCase(),
+      );
+    });
+    return filtered;
+  }
+
+  void _handleHeaderAction(_GoalsHeaderAction action) {
+    switch (action) {
+      case _GoalsHeaderAction.add:
+        _openGoalEditor();
+      case _GoalsHeaderAction.goals:
+        context.go('/goals?section=goals');
+      case _GoalsHeaderAction.systems:
+        _openSystems();
+    }
+  }
+
+  void _openSystems() => context.go('/goals?section=systems');
+
+  Future<void> _openGoalEditor({GoalItem? goal}) async {
+    final draft = await showModalBottomSheet<_GoalDraft>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.feature),
         ),
       ),
+      builder: (sheetContext) => _GoalEditorSheet(
+        goal: goal,
+        onDelete: goal == null
+            ? null
+            : () async {
+                final shouldDelete = await _confirmDelete(goal);
+                if (!shouldDelete || !mounted) return;
+                ref.read(goalsProvider.notifier).remove(goal.id);
+                if (sheetContext.mounted) Navigator.pop(sheetContext);
+              },
+      ),
     );
+    if (draft == null || !mounted) return;
+
+    final controller = ref.read(goalsProvider.notifier);
+    if (goal == null) {
+      controller.add(
+        outcome: draft.outcome,
+        reason: draft.reason,
+        status: draft.status,
+        importance: draft.importance,
+        targetDate: draft.targetDate,
+      );
+    } else {
+      controller.update(
+        goal.id,
+        outcome: draft.outcome,
+        reason: draft.reason,
+        status: draft.status,
+        importance: draft.importance,
+        targetDate: draft.targetDate,
+      );
+    }
+  }
+
+  Future<bool> _confirmDelete(GoalItem goal) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete goal?'),
+        content: Text('“${goal.outcome}” will be removed from this session.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    return shouldDelete == true;
   }
 }
 
 class _GoalsHeader extends StatelessWidget {
-  const _GoalsHeader({required this.onAdd});
+  const _GoalsHeader({
+    required this.title,
+    required this.isSystems,
+    required this.onAction,
+  });
 
-  final VoidCallback onAdd;
+  final String title;
+  final bool isSystems;
+  final ValueChanged<_GoalsHeaderAction> onAction;
 
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Expanded(
-          child: Text(
-            'Goals',
-            key: const Key('goals-title'),
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.4,
-            ),
+        Text(
+          title,
+          key: const Key('goals-title'),
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
           ),
         ),
-        FilledButton.icon(
-          key: const Key('add-goal-header'),
-          onPressed: onAdd,
-          icon: const AppIcon(AppIcons.add, size: 20),
-          label: const Text('Add goal'),
+        PopupMenuButton<_GoalsHeaderAction>(
+          tooltip: 'Goal actions',
+          onSelected: onAction,
+          itemBuilder: (context) => [
+            if (!isSystems)
+              const PopupMenuItem(
+                value: _GoalsHeaderAction.add,
+                child: Text('Add goal'),
+              ),
+            PopupMenuItem(
+              value: isSystems
+                  ? _GoalsHeaderAction.goals
+                  : _GoalsHeaderAction.systems,
+              child: Text(isSystems ? 'View goals' : 'View systems'),
+            ),
+          ],
+          child: Material(
+            color: AppColors.surface,
+            shape: const CircleBorder(
+              side: BorderSide(color: AppColors.border),
+            ),
+            elevation: 1,
+            shadowColor: AppColors.shadow,
+            child: SizedBox(
+              key: const Key('goals-header-action'),
+              width: 44,
+              height: 44,
+              child: Icon(
+                isSystems ? Icons.flag_outlined : Icons.hub_outlined,
+                size: 21,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
         ),
       ],
     );
   }
 }
 
-class _GoalsSectionNavigation extends StatelessWidget {
-  const _GoalsSectionNavigation({
+class _GoalsSummary extends StatelessWidget {
+  const _GoalsSummary({required this.goals});
+
+  final List<GoalItem> goals;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = goals
+        .where((goal) => goal.status == GoalStatus.active)
+        .length;
+    final completed = goals
+        .where((goal) => goal.status == GoalStatus.completed)
+        .length;
+
+    // Attention signals are not available until system data is connected.
+    const needsAttention = 0;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.feature),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.md,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: _SummaryMetric(value: active, label: 'Active'),
+            ),
+            const _SummaryDivider(),
+            Expanded(
+              child: _SummaryMetric(value: completed, label: 'Completed'),
+            ),
+            const _SummaryDivider(),
+            Expanded(
+              child: _SummaryMetric(
+                value: needsAttention,
+                label: 'Needs Attention',
+                dotColor: needsAttention > 0 ? AppColors.warning : null,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryMetric extends StatelessWidget {
+  const _SummaryMetric({
+    required this.value,
+    required this.label,
+    this.dotColor,
+  });
+
+  final int value;
+  final String label;
+  final Color? dotColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (dotColor != null) ...[
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+            ],
+            Text(
+              value.toString(),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: AppColors.textSecondary,
+            fontSize: 11,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SummaryDivider extends StatelessWidget {
+  const _SummaryDivider();
+
+  @override
+  Widget build(BuildContext context) =>
+      Container(width: 1, height: 34, color: AppColors.border);
+}
+
+enum _GoalFilter {
+  active('Active'),
+  all('All goals'),
+  completed('Completed'),
+  paused('Paused'),
+  deferred('Deferred'),
+  aspirational('Aspirational');
+
+  const _GoalFilter(this.label);
+
+  final String label;
+
+  int count(List<GoalItem> goals) => switch (this) {
+    _GoalFilter.active =>
+      goals.where((goal) => goal.status == GoalStatus.active).length,
+    _GoalFilter.all => goals.length,
+    _GoalFilter.completed =>
+      goals.where((goal) => goal.status == GoalStatus.completed).length,
+    _GoalFilter.paused =>
+      goals.where((goal) => goal.status == GoalStatus.paused).length,
+    _GoalFilter.deferred =>
+      goals.where((goal) => goal.status == GoalStatus.deferred).length,
+    _GoalFilter.aspirational =>
+      goals.where((goal) => goal.status == GoalStatus.aspirational).length,
+  };
+}
+
+class _GoalFilterButton extends StatelessWidget {
+  const _GoalFilterButton({
     required this.selected,
+    required this.goals,
     required this.onSelected,
   });
 
-  final GoalsSection selected;
-  final ValueChanged<GoalsSection> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return SegmentedButton<GoalsSection>(
-      key: const Key('goals-section-navigation'),
-      segments: [
-        for (final item in GoalsSection.values)
-          ButtonSegment(value: item, label: Text(item.label)),
-      ],
-      selected: {selected},
-      showSelectedIcon: false,
-      onSelectionChanged: (selection) {
-        if (selection.isNotEmpty) onSelected(selection.single);
-      },
-    );
-  }
-}
-
-class _OverviewContent extends StatelessWidget {
-  const _OverviewContent({
-    required this.goals,
-    required this.onAdd,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
+  final _GoalFilter selected;
   final List<GoalItem> goals;
-  final VoidCallback onAdd;
-  final ValueChanged<GoalItem> onEdit;
-  final ValueChanged<GoalItem> onDelete;
+  final ValueChanged<_GoalFilter> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Goal status',
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        _StatusSummary(goals: goals),
-        const SizedBox(height: AppSpacing.xl),
-        _GoalsListSection(
-          goals: goals,
-          onAdd: onAdd,
-          onEdit: onEdit,
-          onDelete: onDelete,
-        ),
-      ],
-    );
-  }
-}
-
-class _GoalsContent extends StatelessWidget {
-  const _GoalsContent({
-    required this.goals,
-    required this.onAdd,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  final List<GoalItem> goals;
-  final VoidCallback onAdd;
-  final ValueChanged<GoalItem> onEdit;
-  final ValueChanged<GoalItem> onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    return _GoalsListSection(
-      goals: goals,
-      onAdd: onAdd,
-      onEdit: onEdit,
-      onDelete: onDelete,
-      showDescription: true,
-    );
-  }
-}
-
-class _GoalsListSection extends StatelessWidget {
-  const _GoalsListSection({
-    required this.goals,
-    required this.onAdd,
-    required this.onEdit,
-    required this.onDelete,
-    this.showDescription = false,
-  });
-
-  final List<GoalItem> goals;
-  final VoidCallback onAdd;
-  final ValueChanged<GoalItem> onEdit;
-  final ValueChanged<GoalItem> onDelete;
-  final bool showDescription;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Your goals',
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        if (showDescription) ...[
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            'Outcomes you want to move toward. Add detail as it becomes useful.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.md),
-        if (goals.isEmpty)
-          _GoalsEmptyState(onAdd: onAdd)
-        else
-          for (var index = 0; index < goals.length; index++) ...[
-            if (index > 0) const SizedBox(height: AppSpacing.sm),
-            _GoalTile(
-              goal: goals[index],
-              onEdit: () => onEdit(goals[index]),
-              onDelete: () => onDelete(goals[index]),
+    return PopupMenuButton<_GoalFilter>(
+      tooltip: 'Filter goals',
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        for (final filter in _GoalFilter.values)
+          PopupMenuItem(
+            value: filter,
+            child: Row(
+              children: [
+                Expanded(child: Text(filter.label)),
+                const SizedBox(width: AppSpacing.md),
+                Text(filter.count(goals).toString()),
+              ],
             ),
-          ],
+          ),
       ],
-    );
-  }
-}
-
-class _StatusSummary extends StatelessWidget {
-  const _StatusSummary({required this.goals});
-
-  final List<GoalItem> goals;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Wrap(
-          spacing: AppSpacing.xl,
-          runSpacing: AppSpacing.md,
-          children: [
-            for (final status in GoalStatus.values)
-              _StatusCount(
-                status: status,
-                count: goals.where((goal) => goal.status == status).length,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusCount extends StatelessWidget {
-  const _StatusCount({required this.status, required this.count});
-
-  final GoalStatus status;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 116,
-      child: Row(
+      child: _ControlPill(
+        key: const Key('goal-filter'),
         children: [
-          Expanded(
-            child: Text(
-              status.label,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-            ),
-          ),
           Text(
-            count.toString(),
+            selected.label,
             style: Theme.of(
               context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500),
+          ),
+          Container(
+            constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.primarySubtle,
+              borderRadius: BorderRadius.circular(AppRadii.feature),
+            ),
+            child: Text(
+              selected.count(goals).toString(),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const Icon(
+            Icons.expand_more,
+            size: 19,
+            color: AppColors.textSecondary,
           ),
         ],
       ),
@@ -307,104 +496,178 @@ class _StatusCount extends StatelessWidget {
   }
 }
 
-class _GoalTile extends StatelessWidget {
-  const _GoalTile({
+enum _GoalSort { importance, name }
+
+class _GoalSortButton extends StatelessWidget {
+  const _GoalSortButton({required this.selected, required this.onSelected});
+
+  final _GoalSort selected;
+  final ValueChanged<_GoalSort> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<_GoalSort>(
+      tooltip: 'Sort goals',
+      onSelected: onSelected,
+      itemBuilder: (context) => const [
+        PopupMenuItem(value: _GoalSort.importance, child: Text('Importance')),
+        PopupMenuItem(value: _GoalSort.name, child: Text('Name')),
+      ],
+      child: _ControlPill(
+        key: const Key('goal-sort'),
+        children: [
+          const Icon(Icons.sort, size: 17, color: AppColors.textSecondary),
+          Text(
+            selected == _GoalSort.importance ? 'Importance' : 'Name',
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ControlPill extends StatelessWidget {
+  const _ControlPill({required this.children, super.key});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadii.feature),
+        border: Border.all(color: AppColors.border),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.shadow,
+            blurRadius: 3,
+            offset: Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var index = 0; index < children.length; index++) ...[
+            if (index > 0) const SizedBox(width: AppSpacing.xs),
+            children[index],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _GoalCard extends StatelessWidget {
+  const _GoalCard({
     required this.goal,
     required this.onEdit,
-    required this.onDelete,
+    required this.onViewSystems,
   });
 
   final GoalItem goal;
   final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback onViewSystems;
 
   @override
   Widget build(BuildContext context) {
-    final statusColor = switch (goal.status) {
-      GoalStatus.active => AppColors.primary,
-      GoalStatus.paused => AppColors.textSecondary,
-      GoalStatus.deferred => AppColors.warning,
-      GoalStatus.aspirational => AppColors.secondary,
-    };
+    final statusColors = _statusColors(goal.status);
 
     return Card(
       margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.feature),
+        side: const BorderSide(color: AppColors.border),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onEdit,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.xs,
-            AppSpacing.md,
-          ),
-          child: Row(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      goal.outcome,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+              Row(
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: statusColors.background,
+                      borderRadius: BorderRadius.circular(AppRadii.control),
                     ),
-                    if (goal.reason != null) ...[
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        goal.reason!,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                        vertical: AppSpacing.xxs,
                       ),
-                    ],
-                    const SizedBox(height: AppSpacing.sm),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.09),
-                        borderRadius: BorderRadius.circular(AppRadii.control),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xs,
-                          vertical: AppSpacing.xxs,
-                        ),
-                        child: Text(
-                          goal.status.label,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: statusColor,
-                                fontWeight: FontWeight.w600,
-                              ),
+                      child: Text(
+                        goal.status.label,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: statusColors.foreground,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              PopupMenuButton<_GoalMenuAction>(
-                tooltip: 'Goal options',
-                onSelected: (action) {
-                  switch (action) {
-                    case _GoalMenuAction.edit:
-                      onEdit();
-                    case _GoalMenuAction.delete:
-                      onDelete();
-                  }
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(
-                    value: _GoalMenuAction.edit,
-                    child: Text('Edit goal'),
                   ),
-                  PopupMenuItem(
-                    value: _GoalMenuAction.delete,
-                    child: Text('Delete goal'),
+                  const Spacer(),
+                  Text(
+                    goal.targetDate == null
+                        ? 'Ongoing'
+                        : _shortDate(goal.targetDate!),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                goal.outcome,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                ),
+              ),
+              if (goal.reason != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  goal.reason!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  'Milestones not tracked yet',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              const _MilestoneTrack(),
+              const SizedBox(height: AppSpacing.md),
+              const Divider(height: 1, color: AppColors.border),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: onViewSystems,
+                  iconAlignment: IconAlignment.end,
+                  icon: const Icon(Icons.arrow_forward, size: 16),
+                  label: const Text('View Systems'),
+                ),
               ),
             ],
           ),
@@ -414,208 +677,125 @@ class _GoalTile extends StatelessWidget {
   }
 }
 
-enum _GoalMenuAction { edit, delete }
-
-class _GoalsEmptyState extends StatelessWidget {
-  const _GoalsEmptyState({required this.onAdd});
-
-  final VoidCallback onAdd;
+class _MilestoneTrack extends StatelessWidget {
+  const _MilestoneTrack();
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      key: const Key('goals-empty-state'),
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xl,
-          vertical: AppSpacing.xxl,
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySubtle,
-                    borderRadius: BorderRadius.circular(AppRadii.surface),
-                  ),
-                  child: const SizedBox(
-                    width: 56,
-                    height: 56,
-                    child: AppIcon(
-                      AppIcons.flag,
-                      color: AppColors.primary,
-                      size: 28,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  'No goals yet',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Add an outcome you want to work toward. You can define the plan and boundaries as you go.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                FilledButton.icon(
-                  key: const Key('create-first-goal'),
-                  onPressed: onAdd,
-                  icon: const AppIcon(AppIcons.add),
-                  label: const Text('Create a goal'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SystemsContent extends StatelessWidget {
-  const _SystemsContent();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Systems',
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          'Working arrangements that support your goals or stand on their own.',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Card(
-          key: const Key('systems-empty-state'),
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: _EmptyMessage(
-              icon: AppIcons.hub,
-              title: 'No systems yet',
-              message:
-                  'System creation will be available in a later slice. Systems you create will appear here.',
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _EmptyMessage extends StatelessWidget {
-  const _EmptyMessage({
-    required this.icon,
-    required this.title,
-    required this.message,
-  });
-
-  final String icon;
-  final String title;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
+    return Semantics(
+      label: 'No milestone progress recorded',
+      child: Row(
         children: [
-          AppIcon(icon, size: 32, color: AppColors.primary),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-          ),
+          for (var index = 0; index < 4; index++) ...[
+            if (index > 0) const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Container(
+                height: 6,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(AppRadii.feature),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-Future<void> _editGoal(
-  BuildContext context,
-  WidgetRef ref, {
-  GoalItem? goal,
-}) async {
-  final draft = await showModalBottomSheet<_GoalDraft>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (context) => _GoalEditorSheet(goal: goal),
-  );
-  if (draft == null || !context.mounted) return;
+class _GoalsEmptyCard extends StatelessWidget {
+  const _GoalsEmptyCard({required this.filter, required this.onAdd});
 
-  final controller = ref.read(goalsProvider.notifier);
-  if (goal == null) {
-    controller.add(
-      outcome: draft.outcome,
-      reason: draft.reason,
-      status: draft.status,
-    );
-  } else {
-    controller.update(
-      goal.id,
-      outcome: draft.outcome,
-      reason: draft.reason,
-      status: draft.status,
+  final _GoalFilter filter;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final isActive = filter == _GoalFilter.active;
+
+    return Card(
+      key: const Key('goals-empty-state'),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.feature),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isActive ? 'No active goals yet' : 'No goals in this view yet',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              isActive
+                  ? 'Add an outcome you want to work toward. Goals you create will appear here.'
+                  : 'Choose another status or add a goal to start your list.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton.icon(
+              key: const Key('create-first-goal'),
+              onPressed: onAdd,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Create a goal'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
-Future<void> _confirmDelete(
-  BuildContext context,
-  WidgetRef ref,
-  GoalItem goal,
-) async {
-  final shouldDelete = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Delete goal?'),
-      content: Text('“${goal.outcome}” will be removed from this session.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+class _SystemsEmptyState extends StatelessWidget {
+  const _SystemsEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      key: const Key('systems-empty-state'),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.feature),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'No systems yet',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Systems that support your goals or stand on their own will appear here.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'System management will be available in a later slice.',
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
-  );
-  if (shouldDelete == true && context.mounted) {
-    ref.read(goalsProvider.notifier).remove(goal.id);
+      ),
+    );
   }
 }
 
@@ -624,17 +804,22 @@ class _GoalDraft {
     required this.outcome,
     required this.reason,
     required this.status,
+    required this.importance,
+    required this.targetDate,
   });
 
   final String outcome;
   final String? reason;
   final GoalStatus status;
+  final GoalImportance importance;
+  final DateTime? targetDate;
 }
 
 class _GoalEditorSheet extends StatefulWidget {
-  const _GoalEditorSheet({this.goal});
+  const _GoalEditorSheet({this.goal, this.onDelete});
 
   final GoalItem? goal;
+  final Future<void> Function()? onDelete;
 
   @override
   State<_GoalEditorSheet> createState() => _GoalEditorSheetState();
@@ -644,6 +829,8 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
   late final TextEditingController _outcomeController;
   late final TextEditingController _reasonController;
   late GoalStatus _status;
+  late GoalImportance _importance;
+  DateTime? _targetDate;
 
   @override
   void initState() {
@@ -653,6 +840,8 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
     );
     _reasonController = TextEditingController(text: widget.goal?.reason ?? '');
     _status = widget.goal?.status ?? GoalStatus.active;
+    _importance = widget.goal?.importance ?? GoalImportance.normal;
+    _targetDate = widget.goal?.targetDate;
   }
 
   @override
@@ -660,6 +849,20 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
     _outcomeController.dispose();
     _reasonController.dispose();
     super.dispose();
+  }
+
+  Future<void> _chooseTargetDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _targetDate ?? today,
+      firstDate: today,
+      lastDate: DateTime(today.year + 20),
+      helpText: 'Choose a goal target date',
+    );
+    if (selected == null || !mounted) return;
+
+    setState(() => _targetDate = selected);
   }
 
   @override
@@ -724,18 +927,75 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            DropdownButtonFormField<GoalStatus>(
-              initialValue: _status,
-              decoration: const InputDecoration(labelText: 'Status'),
-              items: [
-                for (final status in GoalStatus.values)
-                  DropdownMenuItem(value: status, child: Text(status.label)),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<GoalStatus>(
+                    initialValue: _status,
+                    decoration: const InputDecoration(labelText: 'Status'),
+                    items: [
+                      for (final status in GoalStatus.values)
+                        DropdownMenuItem(
+                          value: status,
+                          child: Text(status.label),
+                        ),
+                    ],
+                    onChanged: (status) {
+                      if (status != null) setState(() => _status = status);
+                    },
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: DropdownButtonFormField<GoalImportance>(
+                    initialValue: _importance,
+                    decoration: const InputDecoration(labelText: 'Importance'),
+                    items: [
+                      for (final importance in GoalImportance.values)
+                        DropdownMenuItem(
+                          value: importance,
+                          child: Text(importance.label),
+                        ),
+                    ],
+                    onChanged: (importance) {
+                      if (importance != null) {
+                        setState(() => _importance = importance);
+                      }
+                    },
+                  ),
+                ),
               ],
-              onChanged: (status) {
-                if (status != null) setState(() => _status = status);
-              },
             ),
-            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton.icon(
+              key: const Key('goal-target-date'),
+              onPressed: _chooseTargetDate,
+              icon: const Icon(Icons.event_outlined),
+              label: Text(
+                _targetDate == null
+                    ? 'Add target date'
+                    : _shortDate(_targetDate!),
+              ),
+            ),
+            if (_targetDate != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => setState(() => _targetDate = null),
+                  child: const Text('Remove target date'),
+                ),
+              ),
+            if (widget.onDelete != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              TextButton.icon(
+                key: const Key('delete-goal'),
+                onPressed: widget.onDelete,
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Delete goal'),
+                style: TextButton.styleFrom(foregroundColor: AppColors.error),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
             FilledButton(
               key: const Key('save-goal'),
               onPressed: canSave
@@ -745,6 +1005,8 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
                         outcome: _outcomeController.text.trim(),
                         reason: _reasonController.text.trim(),
                         status: _status,
+                        importance: _importance,
+                        targetDate: _targetDate,
                       ),
                     )
                   : null,
@@ -756,3 +1018,47 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
     );
   }
 }
+
+String _shortDate(DateTime date) =>
+    '${_monthAbbreviations[date.month - 1]} ${date.day}';
+
+const _monthAbbreviations = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+({Color background, Color foreground}) _statusColors(GoalStatus status) =>
+    switch (status) {
+      GoalStatus.active => (
+        background: AppColors.primarySubtle,
+        foreground: AppColors.primary,
+      ),
+      GoalStatus.completed => (
+        background: AppColors.success.withValues(alpha: 0.12),
+        foreground: AppColors.success,
+      ),
+      GoalStatus.paused => (
+        background: AppColors.background,
+        foreground: AppColors.textSecondary,
+      ),
+      GoalStatus.deferred => (
+        background: AppColors.warning.withValues(alpha: 0.12),
+        foreground: AppColors.warning,
+      ),
+      GoalStatus.aspirational => (
+        background: AppColors.primarySubtle,
+        foreground: AppColors.secondary,
+      ),
+    };
+
+enum _GoalsHeaderAction { add, goals, systems }

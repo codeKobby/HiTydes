@@ -10,31 +10,11 @@ class AppShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
   static const destinations = <_Destination>[
-    _Destination(
-      label: 'Home',
-      icon: AppIcons.home,
-      selectedIcon: AppIcons.homeSelected,
-    ),
-    _Destination(
-      label: 'Tasks',
-      icon: AppIcons.taskList,
-      selectedIcon: AppIcons.taskListSelected,
-    ),
-    _Destination(
-      label: 'Insights',
-      icon: AppIcons.insights,
-      selectedIcon: AppIcons.insightsSelected,
-    ),
-    _Destination(
-      label: 'Goals',
-      icon: AppIcons.flag,
-      selectedIcon: AppIcons.flagSelected,
-    ),
-    _Destination(
-      label: 'Settings',
-      icon: AppIcons.settings,
-      selectedIcon: AppIcons.settingsSelected,
-    ),
+    _Destination(label: 'Home', icon: AppIcons.home),
+    _Destination(label: 'Tasks', icon: AppIcons.taskList),
+    _Destination(label: 'Insights', icon: AppIcons.insights),
+    _Destination(label: 'Goals', icon: AppIcons.flag),
+    _Destination(label: 'Settings', icon: AppIcons.settings),
   ];
 
   void _selectDestination(int index) {
@@ -198,9 +178,7 @@ class _BottomNavigationItem extends StatelessWidget {
                         width: 44,
                         height: 32,
                         child: AppIcon(
-                          selected
-                              ? destination.selectedIcon
-                              : destination.icon,
+                          destination.icon,
                           size: 24,
                           color: foregroundColor,
                         ),
@@ -274,7 +252,7 @@ class _Sidebar extends StatelessWidget {
                 for (final destination in destinations)
                   NavigationRailDestination(
                     icon: AppIcon(destination.icon),
-                    selectedIcon: AppIcon(destination.selectedIcon),
+                    selectedIcon: AppIcon(destination.icon),
                     label: Text(destination.label),
                   ),
               ],
@@ -287,13 +265,8 @@ class _Sidebar extends StatelessWidget {
 }
 
 class _Destination {
-  const _Destination({
-    required this.label,
-    required this.icon,
-    required this.selectedIcon,
-  });
+  const _Destination({required this.label, required this.icon});
 
   final String label;
   final String icon;
-  final String selectedIcon;
 }

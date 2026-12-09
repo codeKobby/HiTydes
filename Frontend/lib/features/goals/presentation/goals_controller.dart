@@ -6,11 +6,22 @@ final goalsProvider = NotifierProvider<GoalsController, List<GoalItem>>(
 
 enum GoalStatus {
   active('Active'),
+  completed('Completed'),
   paused('Paused'),
   deferred('Deferred'),
   aspirational('Aspirational');
 
   const GoalStatus(this.label);
+
+  final String label;
+}
+
+enum GoalImportance {
+  high('High'),
+  normal('Normal'),
+  low('Low');
+
+  const GoalImportance(this.label);
 
   final String label;
 }
@@ -21,18 +32,31 @@ class GoalItem {
     required this.outcome,
     this.reason,
     this.status = GoalStatus.active,
+    this.importance = GoalImportance.normal,
+    this.targetDate,
   });
 
   final String id;
   final String outcome;
   final String? reason;
   final GoalStatus status;
+  final GoalImportance importance;
+  final DateTime? targetDate;
 
   GoalItem copyWith({
     required String outcome,
     required String? reason,
     required GoalStatus status,
-  }) => GoalItem(id: id, outcome: outcome, reason: reason, status: status);
+    required GoalImportance importance,
+    required DateTime? targetDate,
+  }) => GoalItem(
+    id: id,
+    outcome: outcome,
+    reason: reason,
+    status: status,
+    importance: importance,
+    targetDate: targetDate,
+  );
 }
 
 class GoalsController extends Notifier<List<GoalItem>> {
@@ -45,6 +69,8 @@ class GoalsController extends Notifier<List<GoalItem>> {
     required String outcome,
     required String? reason,
     required GoalStatus status,
+    required GoalImportance importance,
+    required DateTime? targetDate,
   }) {
     final normalizedOutcome = outcome.trim();
     if (normalizedOutcome.isEmpty) return;
@@ -59,6 +85,8 @@ class GoalsController extends Notifier<List<GoalItem>> {
             ? null
             : normalizedReason,
         status: status,
+        importance: importance,
+        targetDate: targetDate,
       ),
     ];
   }
@@ -68,6 +96,8 @@ class GoalsController extends Notifier<List<GoalItem>> {
     required String outcome,
     required String? reason,
     required GoalStatus status,
+    required GoalImportance importance,
+    required DateTime? targetDate,
   }) {
     final normalizedOutcome = outcome.trim();
     if (normalizedOutcome.isEmpty) return;
@@ -82,6 +112,8 @@ class GoalsController extends Notifier<List<GoalItem>> {
                 ? null
                 : normalizedReason,
             status: status,
+            importance: importance,
+            targetDate: targetDate,
           )
         else
           goal,

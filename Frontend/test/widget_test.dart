@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:iconify_flutter_plus/iconify_flutter_plus.dart';
+import 'package:iconify_flutter_plus/icons/mingcute.dart';
 import 'package:hitydes/app.dart';
+import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:hitydes/core/navigation/app_shell.dart';
 import 'package:hitydes/core/theme/app_tokens.dart';
 import 'package:hitydes/features/home/presentation/selected_home_date_provider.dart';
@@ -12,6 +15,32 @@ import 'package:hitydes/features/tasks/presentation/tasks_controller.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
 
 void main() {
+  testWidgets('AppIcon keeps outlines open and removes canvas paths', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Row(
+          children: [
+            AppIcon(AppIcons.home),
+            AppIcon(Mingcute.home_3_line),
+            AppIcon(Mingcute.flag_1_line),
+          ],
+        ),
+      ),
+    );
+
+    final renderedIcons = tester.widgetList<Iconify>(find.byType(Iconify));
+    expect(renderedIcons, hasLength(3));
+    expect(renderedIcons.first.icon, contains('stroke="currentColor"'));
+    expect(renderedIcons.first.icon, contains('fill="none"'));
+    for (final icon in renderedIcons) {
+      expect(icon.icon, isNot(contains('d="M0 0h24v24H0z"')));
+      expect(icon.icon, isNot(contains('d="M24 0H0v24h24z"')));
+      expect(icon.icon, contains('<path'));
+    }
+  });
+
   testWidgets('Home starts empty and exposes five destinations', (
     tester,
   ) async {
@@ -33,7 +62,12 @@ void main() {
     expect(find.textContaining('Week of'), findsNothing);
     expect(find.byKey(const Key('open-date-picker')), findsNothing);
     expect(find.byKey(const Key('home-greeting')), findsOneWidget);
-    expect(find.byIcon(Icons.help_outline_rounded), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is AppIcon && widget.icon == AppIcons.help,
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('home-profile-image')), findsNothing);
     expect(find.byTooltip('Profile'), findsNothing);
     expect(find.text('Your day is open'), findsOneWidget);
@@ -685,10 +719,7 @@ void main() {
         .first;
     final needsInputRect = tester.getRect(needsInputButton);
     final notificationsRect = tester.getRect(notificationsButton);
-    expect(
-      notificationsRect.left - needsInputRect.right,
-      AppSpacing.xs,
-    );
+    expect(notificationsRect.left - needsInputRect.right, AppSpacing.xs);
 
     await tester.tap(find.byTooltip('Notifications'));
     await tester.pumpAndSettle();
