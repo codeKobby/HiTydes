@@ -19,7 +19,7 @@
 - Never silently change meaningful goals, priorities, or system commitments.
 - Do not treat an AI inference as a confirmed fact.
 - Avoid unnecessary abstractions, premature generic frameworks, duplicated state, and oversized files.
-- Follow the established design system. Do not introduce arbitrary colors, typography, spacing, radii, gradients, or component styles.
+- Follow the established design system. Before changing UI, inspect shared theme/components and compare the same role across existing screens. Reuse semantic tokens and shared styles for typography, icons, buttons, colors, spacing, radii, borders, and elevation. Do not add screen-specific overrides for repeated roles unless the design docs justify them. When changing shared styles, review affected screens and add tests that guard against visual drift.
 - Handle loading, empty, error, offline, and permission-denied states where relevant.
 - Add or update tests for changed behavior.
 - Do not put business logic in API route handlers or UI widgets.

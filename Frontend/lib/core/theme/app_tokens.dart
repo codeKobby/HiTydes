@@ -33,6 +33,29 @@ abstract final class AppRadii {
   static const double feature = 20;
 }
 
+abstract final class AppTypography {
+  static const brand = TextStyle(
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.4,
+  );
+  static const pageTitle = TextStyle(
+    fontSize: 22,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.3,
+    color: AppColors.textPrimary,
+  );
+  static const homeGreeting = TextStyle(
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.4,
+  );
+  static const sectionHeading = TextStyle(
+    fontSize: 18,
+    fontWeight: FontWeight.w600,
+  );
+}
+
 abstract final class AppBreakpoints {
   static const double expandedNavigation = 840;
   static const double contentMaxWidth = 1120;

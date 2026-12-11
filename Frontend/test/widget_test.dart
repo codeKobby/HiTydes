@@ -10,6 +10,7 @@ import 'package:hitydes/core/navigation/app_shell.dart';
 import 'package:hitydes/core/theme/app_tokens.dart';
 import 'package:hitydes/features/home/presentation/selected_home_date_provider.dart';
 import 'package:hitydes/features/tasks/presentation/task_calendar_events.dart';
+import 'package:hitydes/features/tasks/presentation/task_date_format.dart';
 import 'package:hitydes/features/tasks/presentation/tasks_controller.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
 
@@ -53,7 +54,7 @@ void main() {
     expect(find.byKey(const ValueKey('home-day-2026-11-27')), findsOneWidget);
     expect(
       find.text(
-        'Activities for ${localizations.formatFullDate(DateTime(2026, 11, 27))}',
+        'Activities for ${formatTaskDateLabel(DateTime(2026, 11, 27), localizations)}',
       ),
       findsOneWidget,
     );
@@ -111,6 +112,68 @@ void main() {
     expect(find.byKey(const Key('home-goals-empty')), findsNothing);
   });
 
+  testWidgets('Destination titles and header actions share app styles', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+
+    expect(
+      tester.widget<Text>(find.text('Hitydes')).style,
+      AppTypography.brand.copyWith(color: AppColors.textPrimary),
+    );
+    for (final tooltip in ['Notifications', 'Needs your input']) {
+      _expectFlatHeaderAction(tester, find.byTooltip(tooltip));
+    }
+
+    Future<void> visitDestination(String navigationKey, Key titleKey) async {
+      await tester.tap(find.byKey(ValueKey(navigationKey)));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(titleKey)).style,
+        AppTypography.pageTitle,
+      );
+    }
+
+    await visitDestination('nav-tasks', const Key('tasks-title'));
+    _expectFlatHeaderAction(tester, find.byTooltip('Calendar'));
+    await visitDestination('nav-insights', const Key('insights-title'));
+    await visitDestination('nav-goals', const Key('goals-title'));
+    _expectFlatHeaderAction(tester, find.byTooltip('Goal actions'));
+    await visitDestination('nav-settings', const Key('settings-title'));
+  });
+
+  testWidgets('Shared button and snackbar styles use design tokens', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+    final theme = Theme.of(
+      tester.element(find.byKey(const PageStorageKey<String>('home-scroll'))),
+    );
+    final controlShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadii.control),
+    );
+    final filledStyle = theme.filledButtonTheme.style!;
+    final outlinedStyle = theme.outlinedButtonTheme.style!;
+    final textStyle = theme.textButtonTheme.style!;
+    final iconStyle = theme.iconButtonTheme.style!;
+
+    expect(filledStyle.backgroundColor?.resolve({}), AppColors.primary);
+    expect(filledStyle.foregroundColor?.resolve({}), AppColors.surface);
+    expect(filledStyle.minimumSize?.resolve({})?.height, 44);
+    expect(filledStyle.shape?.resolve({}), controlShape);
+    expect(outlinedStyle.foregroundColor?.resolve({}), AppColors.primary);
+    expect(outlinedStyle.minimumSize?.resolve({})?.height, 44);
+    expect(outlinedStyle.shape?.resolve({}), controlShape);
+    expect(textStyle.minimumSize?.resolve({})?.height, 44);
+    expect(textStyle.shape?.resolve({}), controlShape);
+    expect(iconStyle.backgroundColor?.resolve({}), Colors.transparent);
+    expect(iconStyle.iconSize?.resolve({}), 24);
+    expect(iconStyle.minimumSize?.resolve({}), const Size.square(48));
+    expect(iconStyle.shape?.resolve({}), controlShape);
+    expect(theme.snackBarTheme.backgroundColor, AppColors.textPrimary);
+    expect(theme.snackBarTheme.shape, controlShape);
+  });
+
   testWidgets('Weekly selector changes the selected day and week', (
     tester,
   ) async {
@@ -138,7 +201,9 @@ void main() {
     await tester.tap(find.byKey(ValueKey('home-day-${_dateKey(weekStart)}')));
     await tester.pump();
     expect(
-      find.text('Activities for ${localizations.formatFullDate(weekStart)}'),
+      find.text(
+        'Activities for ${formatTaskDateLabel(weekStart, localizations)}',
+      ),
       findsOneWidget,
     );
 
@@ -155,7 +220,7 @@ void main() {
     );
     expect(
       find.text(
-        'Activities for ${localizations.formatFullDate(nextWeekStart)}',
+        'Activities for ${formatTaskDateLabel(nextWeekStart, localizations)}',
       ),
       findsOneWidget,
     );
@@ -175,15 +240,21 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nav-goals')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
-    expect(find.text('Goals and systems'), findsOneWidget);
-    expect(
-      find.text('Your goals and systems will appear here when you add them.'),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('goals-title')), findsOneWidget);
+    expect(find.text('No active goals yet'), findsOneWidget);
+    expect(find.byKey(const Key('create-first-goal')), findsOneWidget);
+    _expectStandardGoalCards(tester);
 
-    await tester.tap(find.text('Systems'));
+    await tester.tap(find.byTooltip('Goal actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View systems'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('goals-title'))).data,
+      'Systems',
+    );
+    _expectStandardGoalCards(tester);
     expect(
       find.text('System management will be available in a later slice.'),
       findsOneWidget,
@@ -205,9 +276,19 @@ void main() {
 
     expect(find.byKey(const Key('insights-title')), findsOneWidget);
     expect(find.text('No discoveries yet'), findsOneWidget);
-    expect(find.text('Goals'), findsOneWidget);
-    expect(find.text('Systems'), findsOneWidget);
-    expect(find.text('Tasks'), findsOneWidget);
+    for (final entry in const {
+      'goals': 'Goals',
+      'systems': 'Systems',
+      'tasks': 'Tasks',
+    }.entries) {
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('insights-source-${entry.key}')),
+          matching: find.text(entry.value),
+        ),
+        findsOneWidget,
+      );
+    }
     expect(find.text('Patterns appear as evidence builds.'), findsNothing);
     expect(find.text('Active goals'), findsNothing);
     expect(find.text('Open tasks'), findsNothing);
@@ -283,7 +364,10 @@ void main() {
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
     expect(find.byKey(const ValueKey('insights-source-goals')), findsOneWidget);
-    expect(find.byKey(const ValueKey('insights-source-systems')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('insights-source-systems')),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('insights-source-tasks')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -330,12 +414,68 @@ void main() {
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
     expect(find.text('Plan weekly meals'), findsNothing);
+    expect(find.text('Completed: Plan weekly meals'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Completed: Plan weekly meals'), findsNothing);
+    expect(find.text('Plan weekly meals'), findsOneWidget);
+
+    await tester.ensureVisible(find.byType(Checkbox).first);
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Completed: Plan weekly meals'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('task-view-filter')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Completed'));
     await tester.pumpAndSettle();
     expect(find.text('Plan weekly meals'), findsOneWidget);
+  });
+
+  testWidgets('Task search distinguishes no matches and can be cleared', (
+    tester,
+  ) async {
+    await _pumpApp(
+      tester,
+      initialTasks: const [
+        TaskItem(id: 'meal-plan', title: 'Plan weekly meals'),
+      ],
+    );
+
+    await tester.tap(find.byKey(const ValueKey('nav-tasks')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('task-search')), 'dentist');
+    await tester.pumpAndSettle();
+
+    expect(find.text('No tasks match "dentist"'), findsOneWidget);
+    expect(find.text('No tasks for this date'), findsNothing);
+    expect(find.byKey(const Key('clear-task-search-field')), findsOneWidget);
+    expect(find.byKey(const Key('clear-task-search-empty')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('clear-task-search-empty')));
+    await tester.pumpAndSettle();
+    expect(find.text('Plan weekly meals'), findsOneWidget);
+    expect(find.byKey(const Key('clear-task-search-field')), findsNothing);
+  });
+
+  testWidgets('Completing a Home task can be undone', (tester) async {
+    await _pumpApp(
+      tester,
+      initialTasks: const [TaskItem(id: 'water-plants', title: 'Water plants')],
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('home-task-checkbox-water-plants')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Completed: Water plants'), findsOneWidget);
+    expect(find.text('Water plants'), findsNothing);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Completed: Water plants'), findsNothing);
+    expect(find.text('Water plants'), findsOneWidget);
   });
 
   testWidgets('Tasks date label uses a short weekday and month', (
@@ -367,6 +507,14 @@ void main() {
     expect(find.byKey(const Key('task-calendar-title')), findsOneWidget);
     expect(find.byType(SfCalendar), findsOneWidget);
     expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
+    expect(
+      Theme.of(
+        tester.element(find.byTooltip('Back to tasks')),
+      ).appBarTheme.titleTextStyle,
+      AppTypography.pageTitle,
+    );
+    _expectFlatHeaderAction(tester, find.byTooltip('Back to tasks'));
+    _expectFlatHeaderAction(tester, find.byTooltip('Go to today'));
 
     final calendar = tester.widget<SfCalendar>(find.byType(SfCalendar));
     expect(calendar.view, CalendarView.month);
@@ -623,6 +771,17 @@ void main() {
       isEmpty,
     );
     expect(find.textContaining('0 tasks'), findsOneWidget);
+    expect(find.text('Completed: Prepare final presentation'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<SfCalendar>(find.byType(SfCalendar))
+          .dataSource!
+          .appointments,
+      hasLength(1),
+    );
   });
 
   testWidgets('Home header actions open honest placeholder screens', (
@@ -638,12 +797,9 @@ void main() {
           )
           .first;
       final action = tester.widget<IconButton>(actionFinder);
-      expect(action.iconSize, 24);
-      expect(action.style?.backgroundColor?.resolve({}), isNull);
-      expect(
-        action.style?.foregroundColor?.resolve({}),
-        AppColors.textSecondary,
-      );
+      expect(action.iconSize, isNull);
+      expect(action.style, isNull);
+      _expectFlatHeaderAction(tester, find.byTooltip(tooltip));
     }
 
     final needsInputButton = find
@@ -870,6 +1026,38 @@ Future<void> _pumpApp(
     ),
   );
   await tester.pumpAndSettle();
+}
+
+void _expectFlatHeaderAction(WidgetTester tester, Finder action) {
+  final buttonFinder = find
+      .ancestor(of: action, matching: find.byType(IconButton))
+      .first;
+  final button = tester.widget<IconButton>(buttonFinder);
+  final style = Theme.of(tester.element(buttonFinder)).iconButtonTheme.style!;
+
+  expect(button.style, isNull);
+  expect(style.backgroundColor?.resolve({}), Colors.transparent);
+  expect(style.iconSize?.resolve({}), 24);
+  expect(style.minimumSize?.resolve({}), const Size.square(48));
+  expect(
+    style.shape?.resolve({}),
+    RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadii.control),
+    ),
+  );
+  expect(tester.getSize(buttonFinder), const Size.square(48));
+}
+
+void _expectStandardGoalCards(WidgetTester tester) {
+  final expectedShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(AppRadii.surface),
+    side: const BorderSide(color: AppColors.border),
+  );
+  final cards = tester.widgetList<Card>(find.byType(Card));
+  expect(cards, isNotEmpty);
+  for (final card in cards) {
+    expect(card.shape, expectedShape);
+  }
 }
 
 String _dateKey(DateTime date) =>

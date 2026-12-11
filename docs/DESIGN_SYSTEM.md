@@ -6,10 +6,15 @@ Professional, calm, clear, minimal, and information-rich without visual noise. T
 ## Rules
 - Establish design tokens before building feature screens.
 - Use consistent typography, spacing, color, elevation, borders, and radii.
+- Repeated roles use the same semantic style across screens. Page titles, brand wordmarks, section headings, controls, and header actions must not drift between destinations.
+- Before adding a UI style, inspect the shared theme and existing examples of that role. Prefer shared tokens and components; document any intentional exception.
 - Avoid gratuitous gradients, decorative eyebrows, excessive cards, and arbitrary visual effects.
 - Use color semantically and accessibly.
 - Prefer clear hierarchy and whitespace over decoration.
 - Design loading, empty, error, offline, and permission states.
+- Empty states give users a clear next step; search results distinguish no matches from an empty data set and provide a reset path.
+- Confirm meaningful actions with concise feedback. Provide Undo when an immediate action removes content and can be reversed safely.
+- Show progress only for real asynchronous work, describe the operation accurately, and avoid artificial novelty or sample activity.
 - Make structured information scannable; use visualizations only when they improve understanding.
 - Avoid using a single productivity score or completion percentage as the dominant representation of personal development.
 
@@ -52,7 +57,20 @@ The bottom navigation and sidebar belong to the five primary destinations. Inner
 ## Buttons
 Filled buttons use a cobalt surface and white label for primary actions. Outlined buttons use cobalt text for secondary actions, and text buttons are reserved for low-emphasis actions. These button types share the 8px control radius and 44px minimum height. Page-header icon actions are flat with transparent backgrounds, a 48px tap target, and the same radius. Disabled controls use the disabled token.
 
-## Implementation rule
-Do not invent a new style for an individual screen. Update tokens or reusable components when a genuine system-level change is needed.
+## Typography
+Use shared semantic styles from `AppTypography` in `Frontend/lib/core/theme/app_tokens.dart` for brand wordmarks, page titles, the Home greeting, and section headings. Page titles share one style across primary destinations and inner pages. Keep differences for distinct roles, not individual screens.
 
-App-supplied icon glyphs use `iconify_flutter_plus` with the Tabler outline set. Navigation keeps the same outline glyph in every state; cobalt color, labels, and the top indicator show the active destination. Use `AppIcon` and `AppIcons` from `Frontend/lib/core/icons/app_icon.dart` so icon choice, sizing, and theme color stay consistent. The shared renderer removes the generated fill from stroked icons so their line work stays open. Material components may continue to draw their own built-in icons.
+| Role | Style |
+|---|---|
+| Brand wordmark | 24px, bold, -0.4 letter spacing |
+| Page title | 22px, bold, -0.3 letter spacing |
+| Home greeting | 24px, bold, -0.4 letter spacing |
+| Section heading | 18px, semibold |
+
+## Experience quality
+Use familiar interaction patterns and make an action's result clear. Keep the interface calm: feedback should confirm progress without adding pressure or gamification. Content changes when the user's information or meaningful context changes; do not add rotating material just to make the app feel new. When an operation becomes network-backed, use accurate loading, error, and offline states with a practical recovery path.
+
+## Implementation rule
+Do not invent a new style for an individual screen. Update tokens or reusable components when a genuine system-level change is needed. Check repeated roles across all affected surfaces after a shared style changes.
+
+App-supplied icon glyphs use `iconify_flutter_plus` with the Tabler outline set. Navigation keeps the same outline glyph in every state; cobalt color, labels, and the top indicator show the active destination. Use `AppIcon` and `AppIcons` from `Frontend/lib/core/icons/app_icon.dart` so icon choice, sizing, and theme color stay consistent. Header actions use the shared flat `IconButtonTheme`, with a 24px glyph and a 48px minimum tap target; do not add per-screen backgrounds or elevation. The shared renderer removes the generated fill from stroked icons so their line work stays open. Material components may continue to draw their own built-in icons.

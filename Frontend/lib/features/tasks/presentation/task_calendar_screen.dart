@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart' as material_ui;
 import 'package:syncfusion_flutter_calendar/calendar.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import 'task_completion_feedback.dart';
 import 'task_calendar_events.dart';
 import 'task_calendar_item_editor.dart';
 import 'tasks_controller.dart';
@@ -223,7 +224,10 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
               const SizedBox(height: AppSpacing.xs),
               ListTile(
                 key: const Key('calendar-add-task'),
-                leading: const AppIcon(AppIcons.addTask, color: AppColors.primary),
+                leading: const AppIcon(
+                  AppIcons.addTask,
+                  color: AppColors.primary,
+                ),
                 title: const Text('Add task'),
                 onTap: () => Navigator.of(context).pop(_CreateChoice.task),
               ),
@@ -302,7 +306,12 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
         await _editTask(task);
         return;
       case _CalendarAction.complete:
-        ref.read(tasksProvider.notifier).setCompleted(task.id, true);
+        setTaskCompletionWithUndo(
+          context: context,
+          controller: ref.read(tasksProvider.notifier),
+          task: task,
+          isCompleted: true,
+        );
         return;
       case _CalendarAction.close:
       case _CalendarAction.delete:
@@ -485,10 +494,9 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
         locale: locale,
         delegates: material_ui.GlobalMaterialLocalizations.delegates,
         child: material_ui.Theme(
-          data: material_ui.ThemeData(
-            useMaterial3: true,
-            colorScheme: colorScheme,
-          ),
+          data: material_ui.Theme.of(
+            context,
+          ).copyWith(colorScheme: colorScheme),
           child: material_ui.Material(
             color: AppColors.surface,
             child: Column(
@@ -868,7 +876,11 @@ class _CalendarViewMenu extends StatelessWidget {
             children: [
               Expanded(child: Text(_calendarViewLabel(view))),
               if (view == selectedView)
-                const AppIcon(AppIcons.check, color: AppColors.primary, size: 18),
+                const AppIcon(
+                  AppIcons.check,
+                  color: AppColors.primary,
+                  size: 18,
+                ),
             ],
           ),
         ),

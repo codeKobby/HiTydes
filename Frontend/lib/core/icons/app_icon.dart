@@ -12,6 +12,7 @@ abstract final class AppIcons {
   static const check = Tabler.check;
   static const chevronDown = Tabler.chevron_down;
   static const chevronRight = Tabler.chevron_right;
+  static const close = Tabler.x;
   static const dashboard = Tabler.layout_dashboard;
   static const energy = Tabler.bolt;
   static const flag = Tabler.flag;

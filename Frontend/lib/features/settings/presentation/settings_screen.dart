@@ -21,9 +21,7 @@ class SettingsScreen extends StatelessWidget {
             Text(
               'Settings',
               key: const Key('settings-title'),
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+              style: AppTypography.pageTitle,
             ),
             const SizedBox(height: AppSpacing.xl),
             Text(

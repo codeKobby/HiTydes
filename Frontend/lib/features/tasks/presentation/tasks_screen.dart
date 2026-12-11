@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import 'task_date_format.dart';
+import 'task_completion_feedback.dart';
 import 'tasks_controller.dart';
 
 class TasksScreen extends ConsumerStatefulWidget {
@@ -22,6 +23,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   late DateTime _selectedDate;
   _TaskSort _sort = _TaskSort.time;
   String _searchQuery = '';
+  final _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -37,6 +39,12 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       _filter = TaskFilter.fromQuery(widget.filter);
       _selectedDate = _parseDate(widget.date) ?? _dateOnly(DateTime.now());
     }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _editTask([TaskItem? task]) async {
@@ -116,7 +124,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             key: const Key('add-task-fab'),
             tooltip: 'Add task',
             backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
+            foregroundColor: AppColors.surface,
             elevation: 4,
             shape: const CircleBorder(),
             onPressed: () => _editTask(),
@@ -148,7 +156,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 _TaskSearchField(
+                  controller: _searchController,
+                  hasQuery: _searchQuery.isNotEmpty,
                   onChanged: (value) => setState(() => _searchQuery = value),
+                  onClear: _clearSearch,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 _TaskFilters(
@@ -165,9 +176,15 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                   selectedDate: _selectedDate,
                   onEdit: _editTask,
                   onDelete: _deleteTask,
-                  onCompletionChanged: (task, value) => ref
-                      .read(tasksProvider.notifier)
-                      .setCompleted(task.id, value),
+                  searchQuery: _searchQuery,
+                  onClearSearch: _clearSearch,
+                  onCompletionChanged: (task, value) =>
+                      setTaskCompletionWithUndo(
+                        context: context,
+                        controller: ref.read(tasksProvider.notifier),
+                        task: task,
+                        isCompleted: value,
+                      ),
                 ),
               ],
             ),
@@ -175,6 +192,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         ),
       ),
     );
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _searchQuery = '');
   }
 
   List<TaskItem> _matchingTasks(List<TaskItem> tasks) {
@@ -244,10 +266,7 @@ class _TasksHeader extends StatelessWidget {
           child: Text(
             'My Tasks',
             key: const Key('tasks-title'),
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-            ),
+            style: AppTypography.pageTitle,
           ),
         ),
         IconButton(
@@ -396,14 +415,23 @@ class _TaskFilters extends StatelessWidget {
 }
 
 class _TaskSearchField extends StatelessWidget {
-  const _TaskSearchField({required this.onChanged});
+  const _TaskSearchField({
+    required this.controller,
+    required this.hasQuery,
+    required this.onChanged,
+    required this.onClear,
+  });
 
+  final TextEditingController controller;
+  final bool hasQuery;
   final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       key: const Key('task-search'),
+      controller: controller,
       onChanged: onChanged,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
@@ -421,6 +449,14 @@ class _TaskSearchField extends StatelessWidget {
             color: AppColors.textSecondary,
           ),
         ),
+        suffixIcon: hasQuery
+            ? IconButton(
+                key: const Key('clear-task-search-field'),
+                tooltip: 'Clear search',
+                onPressed: onClear,
+                icon: const AppIcon(AppIcons.close),
+              )
+            : null,
         filled: true,
         fillColor: AppColors.surface,
         border: OutlineInputBorder(
@@ -443,6 +479,8 @@ class _TaskListPanel extends StatelessWidget {
     required this.selectedDate,
     required this.onEdit,
     required this.onDelete,
+    required this.searchQuery,
+    required this.onClearSearch,
     required this.onCompletionChanged,
   });
 
@@ -451,6 +489,8 @@ class _TaskListPanel extends StatelessWidget {
   final DateTime selectedDate;
   final ValueChanged<TaskItem> onEdit;
   final ValueChanged<TaskItem> onDelete;
+  final String searchQuery;
+  final VoidCallback onClearSearch;
   final void Function(TaskItem, bool) onCompletionChanged;
 
   @override
@@ -475,7 +515,11 @@ class _TaskListPanel extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         if (tasks.isEmpty)
-          _TasksEmptyState(filter: filter)
+          _TasksEmptyState(
+            filter: filter,
+            searchQuery: searchQuery,
+            onClearSearch: onClearSearch,
+          )
         else
           Container(
             key: const Key('tasks-list-card'),
@@ -664,30 +708,43 @@ class _TaskScheduleBadge extends StatelessWidget {
 }
 
 class _TasksEmptyState extends StatelessWidget {
-  const _TasksEmptyState({required this.filter});
+  const _TasksEmptyState({
+    required this.filter,
+    required this.searchQuery,
+    required this.onClearSearch,
+  });
 
   final TaskFilter filter;
+  final String searchQuery;
+  final VoidCallback onClearSearch;
 
   @override
   Widget build(BuildContext context) {
-    final (title, message) = switch (filter) {
-      TaskFilter.all => (
-        'No tasks for this date',
-        'Scheduled commitments and flexible tasks will appear here.',
-      ),
-      TaskFilter.scheduled => (
-        'Nothing scheduled',
-        'Tasks with a date and time will appear here.',
-      ),
-      TaskFilter.anytime => (
-        'No flexible tasks',
-        'Tasks without a scheduled time will appear here.',
-      ),
-      TaskFilter.completed => (
-        'No completed tasks yet',
-        'Completed tasks will be collected here.',
-      ),
-    };
+    final query = searchQuery.trim();
+    final hasSearchQuery = query.isNotEmpty;
+    final (title, message) = hasSearchQuery
+        ? (
+            'No tasks match "$query"',
+            'Try a different search or clear it to see your tasks.',
+          )
+        : switch (filter) {
+            TaskFilter.all => (
+              'No tasks for this date',
+              'Scheduled commitments and flexible tasks will appear here.',
+            ),
+            TaskFilter.scheduled => (
+              'Nothing scheduled',
+              'Tasks with a date and time will appear here.',
+            ),
+            TaskFilter.anytime => (
+              'No flexible tasks',
+              'Tasks without a scheduled time will appear here.',
+            ),
+            TaskFilter.completed => (
+              'No completed tasks yet',
+              'Completed tasks will be collected here.',
+            ),
+          };
 
     return Container(
       key: const Key('tasks-empty-state'),
@@ -720,6 +777,15 @@ class _TasksEmptyState extends StatelessWidget {
               context,
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
+          if (hasSearchQuery) ...[
+            const SizedBox(height: AppSpacing.xs),
+            TextButton.icon(
+              key: const Key('clear-task-search-empty'),
+              onPressed: onClearSearch,
+              icon: const AppIcon(AppIcons.close, size: 18),
+              label: const Text('Clear search'),
+            ),
+          ],
         ],
       ),
     );

@@ -52,10 +52,7 @@ class InsightsScreen extends ConsumerWidget {
                 Text(
                   'Insights',
                   key: const Key('insights-title'),
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                  ),
+                  style: AppTypography.pageTitle,
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 InsightsOverview(summary: summary),

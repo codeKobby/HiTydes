@@ -78,6 +78,8 @@ abstract final class AppTheme {
       style: IconButton.styleFrom(
         foregroundColor: AppColors.textSecondary,
         disabledForegroundColor: AppColors.disabled,
+        backgroundColor: Colors.transparent,
+        iconSize: 24,
         minimumSize: const Size.square(48),
         padding: const EdgeInsets.all(AppSpacing.sm),
         shape: _buttonShape,
@@ -86,8 +88,19 @@ abstract final class AppTheme {
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.background,
       foregroundColor: AppColors.textPrimary,
+      titleTextStyle: AppTypography.pageTitle,
       elevation: 0,
       centerTitle: false,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.textPrimary,
+      contentTextStyle: const TextStyle(color: AppColors.surface),
+      actionTextColor: AppColors.primarySubtle,
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.control),
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: AppColors.surface,

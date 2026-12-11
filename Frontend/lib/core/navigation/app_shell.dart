@@ -233,12 +233,7 @@ class _Sidebar extends StatelessWidget {
             ),
             child: Text(
               'Hitydes',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w700,
-                fontSize: 26,
-                letterSpacing: -0.6,
-              ),
+              style: AppTypography.brand.copyWith(color: AppColors.textPrimary),
             ),
           ),
           Expanded(

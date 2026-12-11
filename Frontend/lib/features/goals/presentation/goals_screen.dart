@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
@@ -247,21 +248,13 @@ class _GoalsHeader extends StatelessWidget {
         Text(
           title,
           key: const Key('goals-title'),
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
-          ),
+          style: AppTypography.pageTitle,
         ),
         PopupMenuButton<_GoalsHeaderAction>(
           key: const Key('goals-header-action'),
           tooltip: 'Goal actions',
           onSelected: onAction,
-          iconColor: AppColors.textSecondary,
-          icon: Icon(
-            isSystems ? Icons.flag_outlined : Icons.hub_outlined,
-            size: 21,
-          ),
+          icon: AppIcon(isSystems ? AppIcons.flag : AppIcons.hub),
           itemBuilder: (context) => [
             if (!isSystems)
               const PopupMenuItem(
@@ -301,7 +294,7 @@ class _GoalsSummary extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.feature),
+        borderRadius: BorderRadius.circular(AppRadii.surface),
         side: const BorderSide(color: AppColors.border),
       ),
       child: Padding(
@@ -578,7 +571,7 @@ class _GoalCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.feature),
+        borderRadius: BorderRadius.circular(AppRadii.surface),
         side: const BorderSide(color: AppColors.border),
       ),
       clipBehavior: Clip.antiAlias,
@@ -710,7 +703,7 @@ class _GoalsEmptyCard extends StatelessWidget {
       key: const Key('goals-empty-state'),
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.feature),
+        borderRadius: BorderRadius.circular(AppRadii.surface),
         side: const BorderSide(color: AppColors.border),
       ),
       child: Padding(
@@ -756,7 +749,7 @@ class _SystemsEmptyState extends StatelessWidget {
       key: const Key('systems-empty-state'),
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.feature),
+        borderRadius: BorderRadius.circular(AppRadii.surface),
         side: const BorderSide(color: AppColors.border),
       ),
       child: Padding(

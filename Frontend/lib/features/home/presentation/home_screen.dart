@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../tasks/presentation/task_completion_feedback.dart';
 import '../../tasks/presentation/task_date_format.dart';
 import '../../tasks/presentation/tasks_controller.dart';
 import 'selected_home_date_provider.dart';
@@ -51,10 +52,7 @@ class HomeScreen extends ConsumerWidget {
                   isToday
                       ? "Today's activities"
                       : 'Activities for ${formatTaskDateLabel(selectedDate, localizations)}',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: AppTypography.sectionHeading,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 _DailyActivities(selectedDate: selectedDate),
@@ -82,11 +80,7 @@ class _HomeGreeting extends StatelessWidget {
         Text(
           _greetingFor(DateTime.now()),
           key: const Key('home-greeting'),
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
-          ),
+          style: AppTypography.homeGreeting,
         ),
         const SizedBox(height: AppSpacing.xxs),
         Text(
@@ -109,12 +103,7 @@ class _HomeHeader extends StatelessWidget {
       children: [
         Text(
           'Hitydes',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-            fontSize: 22,
-            letterSpacing: -0.6,
-          ),
+          style: AppTypography.brand.copyWith(color: AppColors.textPrimary),
         ),
         const Spacer(),
         _HeaderAction(
@@ -153,7 +142,6 @@ class _HeaderAction extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      iconSize: 24,
       icon: Transform.translate(
         offset: Offset(iconOffsetX, 0),
         child: AppIcon(icon),
@@ -252,7 +240,7 @@ class _WeekdayButton extends StatelessWidget {
                   Text(
                     _weekdayShortLabel(date, localizations),
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: selected ? Colors.white : foregroundColor,
+                      color: selected ? AppColors.surface : foregroundColor,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -261,7 +249,7 @@ class _WeekdayButton extends StatelessWidget {
                     '${date.day}',
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: selected
-                          ? Colors.white
+                          ? AppColors.surface
                           : isToday
                           ? AppColors.primary
                           : AppColors.textPrimary,
@@ -516,9 +504,12 @@ class _ActivityTaskRow extends ConsumerWidget {
         Checkbox(
           key: ValueKey('home-task-checkbox-${task.id}'),
           value: task.isCompleted,
-          onChanged: (value) => ref
-              .read(tasksProvider.notifier)
-              .setCompleted(task.id, value ?? false),
+          onChanged: (value) => setTaskCompletionWithUndo(
+            context: context,
+            controller: ref.read(tasksProvider.notifier),
+            task: task,
+            isCompleted: value ?? false,
+          ),
         ),
         Expanded(
           child: Padding(
