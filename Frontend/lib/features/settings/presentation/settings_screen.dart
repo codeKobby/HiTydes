@@ -16,7 +16,12 @@ class SettingsScreen extends StatelessWidget {
         ),
         child: ListView(
           key: const PageStorageKey<String>('settings-scroll'),
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.md,
+            AppSpacing.xl,
+            AppSpacing.xl,
+          ),
           children: [
             Text(
               'Settings',

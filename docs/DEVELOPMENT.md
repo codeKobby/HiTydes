@@ -13,7 +13,7 @@ The Flutter Home and five-destination responsive navigation shell are implemente
 Adding or removing a primary shell branch requires a full app restart during development so GoRouter rebuilds the stateful shell with the new branch count. The shell also limits visible destinations to the branch count and ignores any stale out-of-range selection.
 
 ## Next step
-Continue Milestone 0 in `ROADMAP.md`: establish the FastAPI process and health endpoint, then connect the Flutter client to it. Authentication and independent tasks come after both processes run. See D-012.
+Start Milestone 0 in ROADMAP.md: establish the FastAPI process, development database connection, health and readiness checks, and Flutter health check. Then complete identity and authentication. Before protected endpoints, record the Supabase token verification and database access strategy in DECISIONS.md. Add brief, skippable onboarding after authentication, then make the existing independent task flow persistent across Home, Tasks, and Calendar. Settings expansion can remain deferred. See D-012.
 
 ## Prerequisites
 Install and verify:

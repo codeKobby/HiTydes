@@ -15,6 +15,10 @@ Professional, calm, clear, minimal, and information-rich without visual noise. T
 - Empty states give users a clear next step; search results distinguish no matches from an empty data set and provide a reset path.
 - Confirm meaningful actions with concise feedback. Provide Undo when an immediate action removes content and can be reversed safely.
 - Show progress only for real asynchronous work, describe the operation accurately, and avoid artificial novelty or sample activity.
+- Reveal complexity progressively: show the information and controls needed for the current decision, group related options, and keep less-used detail discoverable without hiding important or frequently needed actions.
+- Give each focused step one clear primary action and use labels that say what will happen. Overview surfaces may offer multiple destinations when their hierarchy makes each clear.
+- Explain the relevance of optional personal-context requests, permissions, and paid access before asking. Request permissions when the related capability is useful, and do not block unrelated core actions when permission is declined.
+- Place guidance beside the decision or activity it supports. Explain why it is appearing and let the user act, postpone, or dismiss it; avoid generic tours and repetitive prompts.
 - Make structured information scannable; use visualizations only when they improve understanding.
 - Avoid using a single productivity score or completion percentage as the dominant representation of personal development.
 
@@ -68,7 +72,7 @@ Use shared semantic styles from `AppTypography` in `Frontend/lib/core/theme/app_
 | Section heading | 18px, semibold |
 
 ## Experience quality
-Use familiar interaction patterns and make an action's result clear. Keep the interface calm: feedback should confirm progress without adding pressure or gamification. Content changes when the user's information or meaningful context changes; do not add rotating material just to make the app feel new. When an operation becomes network-backed, use accurate loading, error, and offline states with a practical recovery path.
+Use familiar interaction patterns and make an action's result clear. On sensitive moments such as missed commitments, stalled goals, or conflicting priorities, use neutral language that helps the user understand options without blame. Keep the interface calm: feedback, animation, and haptics should clarify state or acknowledge meaningful progress without adding pressure, gamification, or decorative novelty. Keep common actions responsive; when an operation takes time, show accurate progress, preserve entered work, and offer a practical recovery path for errors or offline states. Content changes when the user's information or meaningful context changes; do not add rotating material just to make the app feel new.
 
 ## Implementation rule
 Do not invent a new style for an individual screen. Update tokens or reusable components when a genuine system-level change is needed. Check repeated roles across all affected surfaces after a shared style changes.

@@ -110,14 +110,12 @@ class _HomeHeader extends StatelessWidget {
           tooltip: 'Needs your input',
           onPressed: () => context.push('/needs-input'),
           icon: AppIcons.help,
-          iconOffsetX: 4,
+          iconOffsetX: 8,
         ),
-        const SizedBox(width: AppSpacing.xs),
         _HeaderAction(
           tooltip: 'Notifications',
           onPressed: () => context.push('/notifications'),
           icon: AppIcons.notification,
-          iconOffsetX: -4,
         ),
       ],
     );

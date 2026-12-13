@@ -58,9 +58,9 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
             child: ListView(
               key: const PageStorageKey<String>('goals-scroll'),
               padding: const EdgeInsets.fromLTRB(
-                20,
-                AppSpacing.sm,
-                20,
+                AppSpacing.xl,
+                AppSpacing.md,
+                AppSpacing.xl,
                 AppSpacing.xl,
               ),
               children: [
