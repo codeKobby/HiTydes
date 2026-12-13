@@ -60,6 +60,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   ),
                 ),
               ),
+              GoRoute(
+                path: '/goals/create',
+                name: 'goal-create',
+                builder: (context, state) => const GoalsScreen(
+                  section: GoalsSection.goals,
+                  openCreateEditor: true,
+                ),
+              ),
             ],
           ),
           StatefulShellBranch(

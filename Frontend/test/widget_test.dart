@@ -235,7 +235,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
     expect(find.byKey(const Key('insights-title')), findsOneWidget);
-    expect(find.text('No discoveries yet'), findsOneWidget);
+    expect(find.text('No insights yet'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('nav-goals')));
     await tester.pumpAndSettle();
@@ -266,42 +266,30 @@ void main() {
     expect(find.text('No tasks for this date'), findsOneWidget);
   });
 
-  testWidgets('Insights maps current data sources to discoveries', (
-    tester,
-  ) async {
+  testWidgets('Insights shows a quiet illustrated empty state', (tester) async {
     await _pumpApp(tester, size: const Size(390, 844));
 
     await tester.tap(find.byKey(const ValueKey('nav-insights')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('insights-title')), findsOneWidget);
-    expect(find.text('No discoveries yet'), findsOneWidget);
-    for (final entry in const {
-      'goals': 'Goals',
-      'systems': 'Systems',
-      'tasks': 'Tasks',
-    }.entries) {
-      expect(
-        find.descendant(
-          of: find.byKey(ValueKey('insights-source-${entry.key}')),
-          matching: find.text(entry.value),
-        ),
-        findsOneWidget,
-      );
-    }
-    expect(find.text('Patterns appear as evidence builds.'), findsNothing);
-    expect(find.text('Active goals'), findsNothing);
-    expect(find.text('Open tasks'), findsNothing);
-    expect(find.text('Overview'), findsNothing);
-    expect(find.text('Patterns'), findsNothing);
+    expect(find.text('No insights yet'), findsOneWidget);
+    expect(
+      find.byKey(const Key('insights-empty-illustration')),
+      findsOneWidget,
+    );
     expect(
       find.text(
-        'Explore the systems, rhythms, and conditions shaping your life.',
+        "See the patterns behind your progress, understand what's influencing it, and discover what might need to change.",
       ),
-      findsNothing,
+      findsOneWidget,
     );
-    expect(find.text('No patterns to review yet'), findsNothing);
-    expect(find.text('92% Confidence'), findsNothing);
+    expect(find.byKey(const Key('insights-create-goal')), findsOneWidget);
+    expect(
+      find.byKey(const Key('insights-create-goal-header')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('insights-life-system-model')), findsNothing);
     expect(find.text('94% consistency'), findsNothing);
     expect(find.text('38h / 45h'), findsNothing);
     expect(find.text('Morning Deep Work'), findsNothing);
@@ -309,18 +297,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Insights system metric opens Goals Systems', (tester) async {
-    await _pumpApp(tester);
+  testWidgets('Insights CTA opens goal creation', (tester) async {
+    await _pumpApp(tester, size: const Size(390, 844));
     await tester.tap(find.byKey(const ValueKey('nav-insights')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('insights-source-systems')));
+    await tester.tap(find.byKey(const Key('insights-create-goal')));
     await tester.pumpAndSettle();
-    expect(
-      find.text('System management will be available in a later slice.'),
-      findsOneWidget,
+    expect(find.byKey(const Key('goal-outcome-field')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.enterText(
+      find.byKey(const Key('goal-outcome-field')),
+      'Build a calmer evening routine',
     );
-    expect(find.byKey(const Key('app-bottom-navigation')), findsOneWidget);
+    tester.testTextInput.hide();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.byKey(const Key('save-goal')));
+    await tester.tap(find.byKey(const Key('save-goal')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    expect(find.byKey(const Key('goals-title')), findsOneWidget);
+    expect(find.text('Build a calmer evening routine'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('nav-insights')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('insights-create-goal-header')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('goal-outcome-field')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Legacy Insights section query keeps the discovery overview', (
@@ -334,41 +341,35 @@ void main() {
     router.go('/insights?section=unknown');
     await tester.pumpAndSettle();
 
-    expect(find.text('No discoveries yet'), findsOneWidget);
+    expect(find.text('No insights yet'), findsOneWidget);
   });
 
-  testWidgets('Insights data nodes link to Goals and Tasks', (tester) async {
-    await _pumpApp(tester, size: const Size(390, 844));
-    await tester.tap(find.byKey(const ValueKey('nav-insights')));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('insights-source-goals')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('goals-title')), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('nav-insights')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('insights-source-tasks')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('tasks-title')), findsOneWidget);
-  });
-
-  testWidgets('Insights fits compact and expanded layouts', (tester) async {
+  testWidgets('Insights empty state fits compact and expanded layouts', (
+    tester,
+  ) async {
     await _pumpApp(tester, size: const Size(320, 800));
     await tester.tap(find.byKey(const ValueKey('nav-insights')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const Key('insights-empty-illustration')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .getRect(find.byKey(const Key('insights-empty-illustration')))
+          .right,
+      lessThanOrEqualTo(320),
+    );
 
     tester.view.physicalSize = const Size(1280, 900);
     await tester.pumpAndSettle();
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
-    expect(find.byKey(const ValueKey('insights-source-goals')), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('insights-source-systems')),
+      find.byKey(const Key('insights-empty-illustration')),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('insights-source-tasks')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

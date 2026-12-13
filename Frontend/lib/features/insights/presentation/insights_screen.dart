@@ -1,35 +1,16 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
-import 'insights_controller.dart';
 import 'insights_overview.dart';
 
-enum InsightsSection {
-  overview('Overview', 'overview'),
-  systems('Systems', 'systems'),
-  patterns('Patterns', 'patterns');
-
-  const InsightsSection(this.label, this.value);
-
-  final String label;
-  final String value;
-
-  static InsightsSection fromValue(String? value) => switch (value) {
-    'systems' => InsightsSection.systems,
-    'patterns' => InsightsSection.patterns,
-    _ => InsightsSection.overview,
-  };
-}
-
-class InsightsScreen extends ConsumerWidget {
-  const InsightsScreen({this.section = InsightsSection.overview, super.key});
-
-  final InsightsSection section;
+class InsightsScreen extends StatelessWidget {
+  const InsightsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final summary = ref.watch(insightsSummaryProvider);
+  Widget build(BuildContext context) {
+    void createGoal() => context.go('/goals/create');
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -40,23 +21,48 @@ class InsightsScreen extends ConsumerWidget {
         return Center(
           child: SizedBox(
             width: width,
-            child: ListView(
-              key: const PageStorageKey<String>('insights-scroll'),
+            child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.xl,
                 AppSpacing.md,
                 AppSpacing.xl,
                 AppSpacing.xl,
               ),
-              children: [
-                Text(
-                  'Insights',
-                  key: const Key('insights-title'),
-                  style: AppTypography.pageTitle,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                InsightsOverview(summary: summary),
-              ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Insights',
+                        key: const Key('insights-title'),
+                        style: AppTypography.pageTitle,
+                      ),
+                      IconButton(
+                        key: const Key('insights-create-goal-header'),
+                        tooltip: 'Create a goal',
+                        onPressed: createGoal,
+                        icon: const AppIcon(AppIcons.add),
+                      ),
+                    ],
+                  ),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: Center(
+                            child: InsightsOverview(onCreateGoal: createGoal),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );

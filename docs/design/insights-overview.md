@@ -2,22 +2,22 @@
 
 ## Purpose
 
-Insights is Hitydes' discovery and understanding surface. It helps people examine how their goals, systems, activities, behaviour, and constraints relate over time. It is not a productivity scorecard or a task completion report.
+Insights helps people understand how outcomes, behaviour, systems, and life circumstances can relate over time. It is not a productivity scorecard or task-completion report.
 
-When evidence supports a discovery, keep the observation separate from its possible interpretation and any recommendation. Show the supporting information and uncertainty. Recommendations never change goals, systems, or schedules without the user's approval.
+Personal findings distinguish observations from possible interpretations and recommendations. They show evidence and uncertainty, and never change goals, systems, or schedules without approval.
 
 ## Current screen
 
-The landing screen has a single `Insights` heading with no explanatory subtitle or fixed category tabs. A connected map places Goals, Systems, and Tasks around the discovery point, making the page's whole-system role visible without repeating status legends or stacking generic metric cards. Goal and task nodes show current record totals and open their existing views. Systems remains visibly unavailable until it has a data source. The discovery point stays empty until evidence-backed discoveries exist.
+The no-data screen is intentionally quiet: one decorative pattern-finding illustration, the heading “No insights yet,” the line “See the patterns behind your progress, understand what's influencing it, and discover what might need to change,” and a “Create a goal” call to action. The page-header add button and the centered call to action both open the goal editor. Goals provide the organizing context for progress; tasks, systems, and circumstances can help explain what supports or impedes it. Creating a goal alone does not produce an insight; personal findings still require relevant evidence over time. The illustration is decorative, not a visualization of personal data. There are no counts, model diagram, trend chart, or sample findings.
 
-The frontend currently has in-memory task and goal records only. The summary reflects those current records, not historical trends. There is no system-history, reflection, or generated-discovery data source yet. The Systems value therefore remains unavailable instead of displaying a fabricated zero, and the discovery area does not use illustrative example findings as real user data.
+The current client stores goals and tasks in memory only. It has no systems, reflection, history, or generated-discovery source, so it cannot yet produce a personal insight.
 
-## Future discovery data
+## Future findings
 
-When evidence-backed discoveries are available, show the observation, interpretation, and recommendation as distinct parts of each item. Include provenance and access to the supporting records. Do not infer causes as facts, invent patterns to fill an empty screen, or turn recommendations into automatic changes.
+When evidence-backed discoveries are available, show the observation, interpretation, evidence and uncertainty, and recommendation as distinct parts. Useful patterns may include time-of-day productivity, progress measures, activities associated with good outcomes, missed commitments, and contextual factors that may explain them. Tie these to relevant goals and supporting records without presenting correlation as cause. Include provenance and access to supporting records. Recommendations remain optional and require the user's approval.
 
-Trend, rhythm, capacity, relationship, and life-area exploration depend on historical and contextual data that the current client does not store. Time-period controls and fixed category navigation remain out of the landing screen until the data model and exploration paths support them.
+Only show a chart when real data supports a meaningful trend or comparison. Distinguish an empty data set, insufficient history, and an unavailable source; do not substitute flat-zero charts or fabricated examples.
 
 ## Responsive layout
 
-The connected map keeps the same hierarchy on phone and expanded layouts and narrows to a centered width on larger screens. Source nodes remain directly tappable. No secondary tab row, fabricated data, generic status bars, or repeated explanatory cards are used.
+Keep the page title and goal-creation shortcut at the top, then center the empty state in the remaining space. Keep the same hierarchy on phone and expanded layouts. When personal findings exist, they take the lead. Keep copy short, avoid category tabs and dashboard-card stacks, and preserve accessible labels and touch targets.

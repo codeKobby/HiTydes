@@ -25,9 +25,14 @@ enum GoalsSection {
 }
 
 class GoalsScreen extends ConsumerStatefulWidget {
-  const GoalsScreen({required this.section, super.key});
+  const GoalsScreen({
+    required this.section,
+    this.openCreateEditor = false,
+    super.key,
+  });
 
   final GoalsSection section;
+  final bool openCreateEditor;
 
   @override
   ConsumerState<GoalsScreen> createState() => _GoalsScreenState();
@@ -36,6 +41,16 @@ class GoalsScreen extends ConsumerStatefulWidget {
 class _GoalsScreenState extends ConsumerState<GoalsScreen> {
   _GoalFilter _filter = _GoalFilter.active;
   _GoalSort _sort = _GoalSort.importance;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.openCreateEditor) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openGoalEditor();
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -184,7 +199,12 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               },
       ),
     );
-    if (draft == null || !mounted) return;
+    if (!mounted) return;
+
+    if (draft == null) {
+      if (widget.openCreateEditor) context.go('/goals?section=goals');
+      return;
+    }
 
     final controller = ref.read(goalsProvider.notifier);
     if (goal == null) {
@@ -204,6 +224,10 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
         importance: draft.importance,
         targetDate: draft.targetDate,
       );
+    }
+
+    if (widget.openCreateEditor && mounted) {
+      context.go('/goals?section=goals');
     }
   }
 
@@ -250,24 +274,27 @@ class _GoalsHeader extends StatelessWidget {
           key: const Key('goals-title'),
           style: AppTypography.pageTitle,
         ),
-        PopupMenuButton<_GoalsHeaderAction>(
-          key: const Key('goals-header-action'),
-          tooltip: 'Goal actions',
-          onSelected: onAction,
-          icon: AppIcon(isSystems ? AppIcons.flag : AppIcons.hub),
-          itemBuilder: (context) => [
-            if (!isSystems)
-              const PopupMenuItem(
-                value: _GoalsHeaderAction.add,
-                child: Text('Add goal'),
+        Transform.translate(
+          offset: const Offset(AppSpacing.xs, 0),
+          child: PopupMenuButton<_GoalsHeaderAction>(
+            key: const Key('goals-header-action'),
+            tooltip: 'Goal actions',
+            onSelected: onAction,
+            icon: AppIcon(isSystems ? AppIcons.flag : AppIcons.hub),
+            itemBuilder: (context) => [
+              if (!isSystems)
+                const PopupMenuItem(
+                  value: _GoalsHeaderAction.add,
+                  child: Text('Add goal'),
+                ),
+              PopupMenuItem(
+                value: isSystems
+                    ? _GoalsHeaderAction.goals
+                    : _GoalsHeaderAction.systems,
+                child: Text(isSystems ? 'View goals' : 'View systems'),
               ),
-            PopupMenuItem(
-              value: isSystems
-                  ? _GoalsHeaderAction.goals
-                  : _GoalsHeaderAction.systems,
-              child: Text(isSystems ? 'View goals' : 'View systems'),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -917,6 +944,7 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
                 Expanded(
                   child: DropdownButtonFormField<GoalStatus>(
                     initialValue: _status,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Status'),
                     items: [
                       for (final status in GoalStatus.values)
@@ -934,6 +962,7 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
                 Expanded(
                   child: DropdownButtonFormField<GoalImportance>(
                     initialValue: _importance,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Importance'),
                     items: [
                       for (final importance in GoalImportance.values)

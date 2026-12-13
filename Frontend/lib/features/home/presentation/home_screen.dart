@@ -106,16 +106,23 @@ class _HomeHeader extends StatelessWidget {
           style: AppTypography.brand.copyWith(color: AppColors.textPrimary),
         ),
         const Spacer(),
-        _HeaderAction(
-          tooltip: 'Needs your input',
-          onPressed: () => context.push('/needs-input'),
-          icon: AppIcons.help,
-          iconOffsetX: 8,
-        ),
-        _HeaderAction(
-          tooltip: 'Notifications',
-          onPressed: () => context.push('/notifications'),
-          icon: AppIcons.notification,
+        Transform.translate(
+          offset: const Offset(AppSpacing.xs, 0),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _HeaderAction(
+                tooltip: 'Needs your input',
+                onPressed: () => context.push('/needs-input'),
+                icon: AppIcons.help,
+              ),
+              _HeaderAction(
+                tooltip: 'Notifications',
+                onPressed: () => context.push('/notifications'),
+                icon: AppIcons.notification,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -127,23 +134,18 @@ class _HeaderAction extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     required this.icon,
-    this.iconOffsetX = 0,
   });
 
   final String tooltip;
   final VoidCallback onPressed;
   final String icon;
-  final double iconOffsetX;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      icon: Transform.translate(
-        offset: Offset(iconOffsetX, 0),
-        child: AppIcon(icon),
-      ),
+      icon: AppIcon(icon),
     );
   }
 }

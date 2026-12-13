@@ -269,11 +269,14 @@ class _TasksHeader extends StatelessWidget {
             style: AppTypography.pageTitle,
           ),
         ),
-        IconButton(
-          key: const Key('open-task-calendar'),
-          tooltip: 'Calendar',
-          onPressed: onCalendar,
-          icon: const AppIcon(AppIcons.calendarMonth),
+        Transform.translate(
+          offset: const Offset(AppSpacing.xs, 0),
+          child: IconButton(
+            key: const Key('open-task-calendar'),
+            tooltip: 'Calendar',
+            onPressed: onCalendar,
+            icon: const AppIcon(AppIcons.calendarMonth),
+          ),
         ),
       ],
     );

@@ -1,186 +1,51 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hitydes/core/icons/app_icon.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
-import 'insights_controller.dart';
 
 class InsightsOverview extends StatelessWidget {
-  const InsightsOverview({required this.summary, super.key});
+  const InsightsOverview({required this.onCreateGoal, super.key});
 
-  final InsightsSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final mapWidth = constraints.maxWidth < 560
-            ? constraints.maxWidth
-            : 560.0;
-
-        return Center(
-          child: SizedBox(
-            width: mapWidth,
-            child: _InsightsMap(summary: summary),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _InsightsMap extends StatelessWidget {
-  const _InsightsMap({required this.summary});
-
-  final InsightsSummary summary;
+  final VoidCallback onCreateGoal;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 224,
-      child: Stack(
-        children: [
-          const Positioned.fill(child: CustomPaint(painter: _InsightsLinks())),
-          Column(
-            children: [
-              SizedBox(
-                height: 104,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _SourceNode(
-                        key: const ValueKey('insights-source-goals'),
-                        label: 'Goals',
-                        value: summary.goalCount.toString(),
-                        icon: AppIcons.flag,
-                        onTap: () => context.go('/goals'),
-                      ),
-                    ),
-                    Expanded(
-                      child: _SourceNode(
-                        key: const ValueKey('insights-source-systems'),
-                        label: 'Systems',
-                        value: '—',
-                        icon: AppIcons.hub,
-                        onTap: () => context.go('/goals?section=systems'),
-                      ),
-                    ),
-                    Expanded(
-                      child: _SourceNode(
-                        key: const ValueKey('insights-source-tasks'),
-                        label: 'Tasks',
-                        value: summary.taskCount.toString(),
-                        icon: AppIcons.taskList,
-                        onTap: () => context.go('/tasks?filter=all'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              const _DiscoveryNode(),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
+    final textTheme = Theme.of(context).textTheme;
 
-class _SourceNode extends StatelessWidget {
-  const _SourceNode({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.onTap,
-    super.key,
-  });
-
-  final String label;
-  final String value;
-  final String icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadii.surface),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.start,
-          children: [
-            DecoratedBox(
-              decoration: const BoxDecoration(
-                color: AppColors.primarySubtle,
-                shape: BoxShape.circle,
-              ),
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: Center(
-                  child: AppIcon(icon, color: AppColors.primary, size: 19),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xxs),
-            Text(
-              value,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                height: 1.1,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DiscoveryNode extends StatelessWidget {
-  const _DiscoveryNode();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 68,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 320),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          DecoratedBox(
-            decoration: const BoxDecoration(
-              color: AppColors.primarySubtle,
-              shape: BoxShape.circle,
-            ),
-            child: SizedBox(
-              width: 40,
-              height: 40,
-              child: Center(
-                child: AppIcon(
-                  AppIcons.insights,
-                  color: AppColors.primary,
-                  size: 20,
-                ),
-              ),
+          const _InsightsIllustration(),
+          const SizedBox(height: AppSpacing.xl),
+          Text(
+            'No insights yet',
+            key: const Key('insights-empty-title'),
+            textAlign: TextAlign.center,
+            style: AppTypography.sectionHeading.copyWith(
+              color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: AppSpacing.xxs),
+          const SizedBox(height: AppSpacing.xs),
           Text(
-            'No discoveries yet',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            "See the patterns behind your progress, understand what's influencing it, and discover what might need to change.",
+            key: const Key('insights-empty-description'),
+            textAlign: TextAlign.center,
+            style: textTheme.bodyMedium?.copyWith(
               color: AppColors.textSecondary,
-              fontWeight: FontWeight.w500,
             ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton.icon(
+            key: const Key('insights-create-goal'),
+            onPressed: onCreateGoal,
+            icon: const AppIcon(
+              AppIcons.add,
+              color: AppColors.surface,
+              size: 18,
+            ),
+            label: const Text('Create a goal'),
           ),
         ],
       ),
@@ -188,36 +53,119 @@ class _DiscoveryNode extends StatelessWidget {
   }
 }
 
-class _InsightsLinks extends CustomPainter {
-  const _InsightsLinks();
+class _InsightsIllustration extends StatelessWidget {
+  const _InsightsIllustration();
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox(
+        key: const Key('insights-empty-illustration'),
+        width: 176,
+        height: 152,
+        child: const CustomPaint(painter: _PatternLensPainter()),
+      ),
+    );
+  }
+}
+
+class _PatternLensPainter extends CustomPainter {
+  const _PatternLensPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.border
-      ..strokeWidth = 1.5
+    final center = Offset(size.width * 0.43, size.height * 0.43);
+
+    canvas.drawCircle(center, 57, Paint()..color = AppColors.primarySubtle);
+
+    final handle = Paint()
+      ..color = AppColors.secondary
+      ..strokeWidth = 11
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      center + const Offset(28, 29),
+      center + const Offset(55, 56),
+      handle,
+    );
+
+    final lens = Path()..addOval(Rect.fromCircle(center: center, radius: 39));
+    canvas.drawShadow(lens, AppColors.shadow, 8, true);
+    canvas.drawPath(lens, Paint()..color = AppColors.surface);
+    canvas.drawPath(
+      lens,
+      Paint()
+        ..color = AppColors.primary
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+
+    final patternLine = Paint()
+      ..color = AppColors.secondary
+      ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
-    final merge = Offset(size.width / 2, 132);
-    final discovery = Offset(size.width / 2, 154);
+    final pattern = Path()
+      ..moveTo(center.dx - 22, center.dy + 12)
+      ..quadraticBezierTo(
+        center.dx - 9,
+        center.dy - 22,
+        center.dx + 1,
+        center.dy - 5,
+      )
+      ..quadraticBezierTo(
+        center.dx + 13,
+        center.dy + 15,
+        center.dx + 23,
+        center.dy - 2,
+      );
+    canvas.drawPath(pattern, patternLine);
 
-    canvas.drawPath(
-      Path()
-        ..moveTo(size.width / 6, 101)
-        ..quadraticBezierTo(size.width / 3, 116, merge.dx, merge.dy),
-      paint,
+    final nodePaint = Paint()..color = AppColors.primary;
+    for (final point in [
+      center + const Offset(-22, 12),
+      center + const Offset(1, -5),
+      center + const Offset(23, -2),
+    ]) {
+      canvas.drawCircle(point, 4, nodePaint);
+      canvas.drawCircle(point, 1.5, Paint()..color = AppColors.surface);
+    }
+
+    final sparkleCenter = Offset(size.width * 0.81, size.height * 0.2);
+    final sparkle = Path()
+      ..moveTo(sparkleCenter.dx, sparkleCenter.dy - 7)
+      ..quadraticBezierTo(
+        sparkleCenter.dx + 1,
+        sparkleCenter.dy - 1,
+        sparkleCenter.dx + 7,
+        sparkleCenter.dy,
+      )
+      ..quadraticBezierTo(
+        sparkleCenter.dx + 1,
+        sparkleCenter.dy + 1,
+        sparkleCenter.dx,
+        sparkleCenter.dy + 7,
+      )
+      ..quadraticBezierTo(
+        sparkleCenter.dx - 1,
+        sparkleCenter.dy + 1,
+        sparkleCenter.dx - 7,
+        sparkleCenter.dy,
+      )
+      ..quadraticBezierTo(
+        sparkleCenter.dx - 1,
+        sparkleCenter.dy - 1,
+        sparkleCenter.dx,
+        sparkleCenter.dy - 7,
+      )
+      ..close();
+    canvas.drawPath(sparkle, Paint()..color = AppColors.primary);
+    canvas.drawCircle(
+      Offset(size.width * 0.18, size.height * 0.76),
+      3,
+      Paint()..color = AppColors.secondary,
     );
-    canvas.drawLine(Offset(size.width / 2, 101), merge, paint);
-    canvas.drawPath(
-      Path()
-        ..moveTo(size.width * 5 / 6, 101)
-        ..quadraticBezierTo(size.width * 2 / 3, 116, merge.dx, merge.dy),
-      paint,
-    );
-    canvas.drawLine(merge, discovery, paint);
-    canvas.drawCircle(merge, 2.5, Paint()..color = AppColors.secondary);
   }
 
   @override
-  bool shouldRepaint(covariant _InsightsLinks oldDelegate) => false;
+  bool shouldRepaint(covariant _PatternLensPainter oldDelegate) => false;
 }
