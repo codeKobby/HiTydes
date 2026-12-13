@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_empty_state.dart';
+import '../../../core/widgets/app_empty_state_illustration.dart';
 import '../../tasks/presentation/task_completion_feedback.dart';
 import '../../tasks/presentation/task_date_format.dart';
 import '../../tasks/presentation/tasks_controller.dart';
@@ -544,71 +546,17 @@ class _ActivitiesEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.surface),
-        border: Border.all(color: AppColors.border),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 12,
-            offset: Offset(0, 3),
-          ),
-        ],
+    return AppEmptyState(
+      illustration: const AppEmptyStateIllustration(
+        kind: AppEmptyStateIllustrationKind.calendar,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: AppColors.primarySubtle,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: const AppIcon(
-                  AppIcons.calendarMonth,
-                  size: 24,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Your day is open',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'Scheduled commitments and flexible tasks for this date will appear here.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          TextButton.icon(
-            key: const Key('open-tasks-from-empty'),
-            onPressed: () => context.go('/tasks'),
-            icon: const AppIcon(AppIcons.taskList, size: 20),
-            label: const Text('View tasks'),
-          ),
-        ],
+      title: 'Your day is open',
+      description: 'Scheduled commitments and flexible tasks for this date will appear here.',
+      action: AppEmptyStateAction(
+        label: 'View tasks',
+        icon: AppIcons.taskList,
+        onPressed: () => context.go('/tasks'),
+        key: const Key('open-tasks-from-empty'),
       ),
     );
   }

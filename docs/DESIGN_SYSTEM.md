@@ -74,6 +74,9 @@ Use shared semantic styles from `AppTypography` in `Frontend/lib/core/theme/app_
 ## Experience quality
 Use familiar interaction patterns and make an action's result clear. On sensitive moments such as missed commitments, stalled goals, or conflicting priorities, use neutral language that helps the user understand options without blame. Keep the interface calm: feedback, animation, and haptics should clarify state or acknowledge meaningful progress without adding pressure, gamification, or decorative novelty. Keep common actions responsive; when an operation takes time, show accurate progress, preserve entered work, and offer a practical recovery path for errors or offline states. Content changes when the user's information or meaningful context changes; do not add rotating material just to make the app feel new.
 
+## Empty states
+Use the Insights empty state as the shared pattern: a purpose-built illustration, concise heading, supporting copy, and one clear primary action when a useful action exists. Reuse AppEmptyState for consistent hierarchy, type, spacing, and action style. Empty-state visuals are illustrations, not icon glyphs. Where the ongoing action belongs in a floating action button, show an inline call to action while the collection is empty, then reveal the floating action button after an item exists. Keep search and filter no-results states distinct from a new empty data set, and give them a direct reset or next step. States for unavailable features may omit the action and retain a short availability note.
+
 ## Implementation rule
 Do not invent a new style for an individual screen. Update tokens or reusable components when a genuine system-level change is needed. Check repeated roles across all affected surfaces after a shared style changes.
 

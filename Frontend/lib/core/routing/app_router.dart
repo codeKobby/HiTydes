@@ -1,7 +1,7 @@
-import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../widgets/app_empty_state_illustration.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/goals/presentation/goals_screen.dart';
 import '../../features/insights/presentation/insights_screen.dart';
@@ -93,7 +93,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const UtilityPlaceholderScreen(
           title: 'Notifications',
           message: 'You have no notifications.',
-          icon: AppIcons.notification,
+          illustrationKind: AppEmptyStateIllustrationKind.notifications,
         ),
       ),
       GoRoute(
@@ -102,7 +102,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const UtilityPlaceholderScreen(
           title: 'Needs your input',
           message: 'Nothing needs your input right now.',
-          icon: AppIcons.mailRead,
+          illustrationKind: AppEmptyStateIllustrationKind.inbox,
         ),
       ),
       GoRoute(
@@ -111,7 +111,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const UtilityPlaceholderScreen(
           title: 'Profile',
           message: 'Profile details will be available in a later slice.',
-          icon: AppIcons.profile,
+          illustrationKind: AppEmptyStateIllustrationKind.profile,
         ),
       ),
     ],

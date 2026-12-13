@@ -1,6 +1,7 @@
 import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/theme/app_tokens.dart';
 
 class InsightsOverview extends StatelessWidget {
@@ -10,44 +11,17 @@ class InsightsOverview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 320),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const _InsightsIllustration(),
-          const SizedBox(height: AppSpacing.xl),
-          Text(
-            'No insights yet',
-            key: const Key('insights-empty-title'),
-            textAlign: TextAlign.center,
-            style: AppTypography.sectionHeading.copyWith(
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            "See the patterns behind your progress, understand what's influencing it, and discover what might need to change.",
-            key: const Key('insights-empty-description'),
-            textAlign: TextAlign.center,
-            style: textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          FilledButton.icon(
-            key: const Key('insights-create-goal'),
-            onPressed: onCreateGoal,
-            icon: const AppIcon(
-              AppIcons.add,
-              color: AppColors.surface,
-              size: 18,
-            ),
-            label: const Text('Create a goal'),
-          ),
-        ],
+    return AppEmptyState(
+      illustration: const _InsightsIllustration(),
+      title: 'No insights yet',
+      titleKey: const Key('insights-empty-title'),
+      description: "See the patterns behind your progress, understand what's influencing it, and discover what might need to change.",
+      descriptionKey: const Key('insights-empty-description'),
+      action: AppEmptyStateAction(
+        label: 'Create a goal',
+        icon: AppIcons.add,
+        onPressed: onCreateGoal,
+        key: const Key('insights-create-goal'),
       ),
     );
   }
@@ -58,13 +32,11 @@ class _InsightsIllustration extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: SizedBox(
-        key: const Key('insights-empty-illustration'),
-        width: 176,
-        height: 152,
-        child: const CustomPaint(painter: _PatternLensPainter()),
-      ),
+    return SizedBox(
+      key: const Key('insights-empty-illustration'),
+      width: 176,
+      height: 152,
+      child: const CustomPaint(painter: _PatternLensPainter()),
     );
   }
 }

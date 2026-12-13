@@ -4,6 +4,8 @@ import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_empty_state.dart';
+import '../../../core/widgets/app_empty_state_illustration.dart';
 import 'goals_controller.dart';
 
 enum GoalsSection {
@@ -111,7 +113,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   if (visibleGoals.isEmpty)
-                    _GoalsEmptyCard(filter: _filter, onAdd: _openGoalEditor)
+                    _GoalsEmptyState(filter: _filter, onAdd: _openGoalEditor)
                   else
                     for (
                       var index = 0;
@@ -716,8 +718,8 @@ class _MilestoneTrack extends StatelessWidget {
   }
 }
 
-class _GoalsEmptyCard extends StatelessWidget {
-  const _GoalsEmptyCard({required this.filter, required this.onAdd});
+class _GoalsEmptyState extends StatelessWidget {
+  const _GoalsEmptyState({required this.filter, required this.onAdd});
 
   final _GoalFilter filter;
   final VoidCallback onAdd;
@@ -726,42 +728,20 @@ class _GoalsEmptyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isActive = filter == _GoalFilter.active;
 
-    return Card(
+    return AppEmptyState(
       key: const Key('goals-empty-state'),
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.surface),
-        side: const BorderSide(color: AppColors.border),
+      illustration: const AppEmptyStateIllustration(
+        kind: AppEmptyStateIllustrationKind.goals,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              isActive ? 'No active goals yet' : 'No goals in this view yet',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              isActive
-                  ? 'Add an outcome you want to work toward. Goals you create will appear here.'
-                  : 'Choose another status or add a goal to start your list.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            OutlinedButton.icon(
-              key: const Key('create-first-goal'),
-              onPressed: onAdd,
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Create a goal'),
-            ),
-          ],
-        ),
+      title: isActive ? 'No active goals yet' : 'No goals in this view yet',
+      description: isActive
+          ? 'Add an outcome you want to work toward. Goals you create will appear here.'
+          : 'Choose another status or add a goal to start your list.',
+      action: AppEmptyStateAction(
+        label: 'Create a goal',
+        icon: AppIcons.add,
+        onPressed: onAdd,
+        key: const Key('create-first-goal'),
       ),
     );
   }
@@ -772,41 +752,14 @@ class _SystemsEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return AppEmptyState(
       key: const Key('systems-empty-state'),
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.surface),
-        side: const BorderSide(color: AppColors.border),
+      illustration: const AppEmptyStateIllustration(
+        kind: AppEmptyStateIllustrationKind.systems,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'No systems yet',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Systems that support your goals or stand on their own will appear here.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'System management will be available in a later slice.',
-              style: Theme.of(
-                context,
-              ).textTheme.labelMedium?.copyWith(color: AppColors.textSecondary),
-            ),
-          ],
-        ),
-      ),
+      title: 'No systems yet',
+      description: 'Systems that support your goals or stand on their own will appear here.',
+      note: 'System management will be available in a later slice.',
     );
   }
 }

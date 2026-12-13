@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_empty_state.dart';
+import '../../../core/widgets/app_empty_state_illustration.dart';
 import 'task_date_format.dart';
 import 'task_completion_feedback.dart';
 import 'tasks_controller.dart';
@@ -115,23 +117,25 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(right: AppSpacing.md),
-        child: SizedBox(
-          width: 64,
-          height: 64,
-          child: FloatingActionButton(
-            key: const Key('add-task-fab'),
-            tooltip: 'Add task',
-            backgroundColor: AppColors.primary,
-            foregroundColor: AppColors.surface,
-            elevation: 4,
-            shape: const CircleBorder(),
-            onPressed: () => _editTask(),
-            child: const AppIcon(AppIcons.add, size: 30),
-          ),
-        ),
-      ),
+      floatingActionButton: tasks.isEmpty
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.md),
+              child: SizedBox(
+                width: 64,
+                height: 64,
+                child: FloatingActionButton(
+                  key: const Key('add-task-fab'),
+                  tooltip: 'Add task',
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.surface,
+                  elevation: 4,
+                  shape: const CircleBorder(),
+                  onPressed: () => _editTask(),
+                  child: const AppIcon(AppIcons.add, size: 30),
+                ),
+              ),
+            ),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -178,6 +182,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                   onDelete: _deleteTask,
                   searchQuery: _searchQuery,
                   onClearSearch: _clearSearch,
+                  hasAnyTasks: tasks.isNotEmpty,
+                  onCreateTask: () => _editTask(),
+                  onViewActiveTasks: () => _selectFilter(TaskFilter.all),
                   onCompletionChanged: (task, value) =>
                       setTaskCompletionWithUndo(
                         context: context,
@@ -340,9 +347,8 @@ class _TaskFilters extends StatelessWidget {
                 children: [
                   Text(
                     _filterLabel(selected),
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Container(
@@ -484,6 +490,9 @@ class _TaskListPanel extends StatelessWidget {
     required this.onDelete,
     required this.searchQuery,
     required this.onClearSearch,
+    required this.hasAnyTasks,
+    required this.onCreateTask,
+    required this.onViewActiveTasks,
     required this.onCompletionChanged,
   });
 
@@ -494,6 +503,9 @@ class _TaskListPanel extends StatelessWidget {
   final ValueChanged<TaskItem> onDelete;
   final String searchQuery;
   final VoidCallback onClearSearch;
+  final bool hasAnyTasks;
+  final VoidCallback onCreateTask;
+  final VoidCallback onViewActiveTasks;
   final void Function(TaskItem, bool) onCompletionChanged;
 
   @override
@@ -522,6 +534,9 @@ class _TaskListPanel extends StatelessWidget {
             filter: filter,
             searchQuery: searchQuery,
             onClearSearch: onClearSearch,
+            hasAnyTasks: hasAnyTasks,
+            onCreateTask: onCreateTask,
+            onViewActiveTasks: onViewActiveTasks,
           )
         else
           Container(
@@ -700,10 +715,8 @@ class _TaskScheduleBadge extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: foreground,
-            fontWeight: FontWeight.w600,
-          ),
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: foreground, fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -715,11 +728,17 @@ class _TasksEmptyState extends StatelessWidget {
     required this.filter,
     required this.searchQuery,
     required this.onClearSearch,
+    required this.hasAnyTasks,
+    required this.onCreateTask,
+    required this.onViewActiveTasks,
   });
 
   final TaskFilter filter;
   final String searchQuery;
   final VoidCallback onClearSearch;
+  final bool hasAnyTasks;
+  final VoidCallback onCreateTask;
+  final VoidCallback onViewActiveTasks;
 
   @override
   Widget build(BuildContext context) {
@@ -749,48 +768,36 @@ class _TasksEmptyState extends StatelessWidget {
             ),
           };
 
-    return Container(
+    AppEmptyStateAction? action;
+    if (hasSearchQuery) {
+      action = AppEmptyStateAction(
+        label: 'Clear search',
+        icon: AppIcons.close,
+        onPressed: onClearSearch,
+        key: const Key('clear-task-search-empty'),
+      );
+    } else if (filter == TaskFilter.completed) {
+      action = AppEmptyStateAction(
+        label: 'View active tasks',
+        icon: AppIcons.taskList,
+        onPressed: onViewActiveTasks,
+      );
+    } else if (!hasAnyTasks) {
+      action = AppEmptyStateAction(
+        label: 'Create a task',
+        icon: AppIcons.add,
+        onPressed: onCreateTask,
+      );
+    }
+
+    return AppEmptyState(
       key: const Key('tasks-empty-state'),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadii.surface),
-        border: Border.all(color: AppColors.border),
+      illustration: const AppEmptyStateIllustration(
+        kind: AppEmptyStateIllustrationKind.tasks,
       ),
-      child: Column(
-        children: [
-          const AppIcon(
-            AppIcons.taskList,
-            size: 24,
-            color: AppColors.textSecondary,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-          ),
-          if (hasSearchQuery) ...[
-            const SizedBox(height: AppSpacing.xs),
-            TextButton.icon(
-              key: const Key('clear-task-search-empty'),
-              onPressed: onClearSearch,
-              icon: const AppIcon(AppIcons.close, size: 18),
-              label: const Text('Clear search'),
-            ),
-          ],
-        ],
-      ),
+      title: title,
+      description: message,
+      action: action,
     );
   }
 }
@@ -927,9 +934,8 @@ class _TaskEditorDialogState extends State<_TaskEditorDialog> {
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     'Scheduled tasks need a date and time.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: AppColors.textSecondary),
                   ),
                 ],
               ],

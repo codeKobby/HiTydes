@@ -18,11 +18,11 @@ Start Milestone 0 in ROADMAP.md: establish the FastAPI process, development data
 ## Prerequisites
 Install and verify:
 - Git
-- Flutter SDK 3.50.0 or newer for Android builds; the current dependency lockfile requires Dart 3.13.0 or newer
+- Flutter SDK 3.50.0 or newer; Dart 3.14.0 — the dependency lockfile requires Dart `>=3.14.0 <4.0.0`, and `Frontend/pubspec.yaml` constrains the SDK to `^3.14.0`
 - Android Studio or Android SDK command-line tools (for Android development)
 - For Android builds, JDK 17 or newer; this project pins Android Gradle Plugin 9.3.1 and Gradle 9.9.3 and uses AGP's built-in Kotlin under `Frontend/android/`
 - VS Code with Flutter and Dart extensions
-- Python version selected for backend compatibility
+- Python 3.15.2 is installed locally; the backend's supported Python version is not yet selected — do not treat the installed Python as the backend target
 - A Supabase project for hosted development, or a local Supabase setup
 - Redis for local backend workflows that require caching/jobs
 
@@ -38,8 +38,17 @@ python --version
 
 Do not assume a tool is installed because an editor extension exists.
 
+### Verified local toolchain (12/13/2026)
+- Git: 2.51.2 (`git version 2.51.2.windows.1`)
+- Flutter SDK: 3.50.1 (channel stable) at `C:\Users\kgeor\develop\flutter-sdk-3.50.1` — documented minimum remains 3.50.0
+- Dart: 3.14.0 (stable)
+- Python: 3.15.2 (installed locally; not selected as the backend's supported version)
+- `flutter doctor -v`: Flutter, Windows, the Android toolchain (SDK 36.1.0, all licenses accepted), Chrome, network resources, and the connected devices (itel A632W, Windows, Chrome, Edge) all pass. Visual Studio is not installed, so Windows desktop builds are unavailable until the "Desktop development with C++" workload is added; multiple adb binaries are reported as a potential conflict. These are pre-existing findings, not changes required by this check.
+- Version checks used a process-scoped Git safe-directory for the Flutter SDK (`GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=safe.directory`, `GIT_CONFIG_VALUE_0=C:/Users/kgeor/develop/flutter-sdk-3.50.1`) rather than changing global Git configuration.
+
 ## Environment files
-- Commit `.env.example` with placeholder variable names only.
+- `.env` and `.env.local` (and any `.env.*`) are ignored by `.gitignore` and must never be committed.
+- `.env.example` is re-included by the `!.env.example` rule, so it remains eligible for tracking; creating it with placeholder variable names is deferred until backend settings are defined.
 - Keep real credentials in untracked local environment files or a secret manager.
 - Never put Supabase service-role keys or Gemini API keys in the Flutter client.
 - Client-side configuration must contain only values designed to be public.
