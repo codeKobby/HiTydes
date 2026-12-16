@@ -37,6 +37,7 @@ abstract final class AppIcons {
   static const edit = Tabler.edit;
   static const work = Tabler.briefcase;
   static const activity = Tabler.activity;
+  static const filter = Tabler.adjustments_horizontal;
 }
 
 class AppIcon extends StatelessWidget {

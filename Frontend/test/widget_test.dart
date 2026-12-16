@@ -642,6 +642,10 @@ void main() {
       find.byType(TaskCalendarScreen),
     );
     expect(calendarScreen.date, _dateKey(tomorrow));
+    expect(
+      tester.widget<SfCalendar>(find.byType(SfCalendar)).view,
+      CalendarView.week,
+    );
   });
 
   testWidgets('Tasks date label uses a short weekday and month', (
@@ -689,8 +693,11 @@ void main() {
     _expectFlatHeaderAction(tester, find.byTooltip('Go to today'));
 
     final calendar = tester.widget<SfCalendar>(find.byType(SfCalendar));
-    expect(calendar.view, CalendarView.month);
+    expect(calendar.view, CalendarView.week);
     expect(calendar.appointmentBuilder, isNotNull);
+    expect(calendar.headerStyle.textAlign, TextAlign.start);
+    expect(find.byTooltip('Filter: All'), findsOneWidget);
+    expect(find.byKey(const Key('calendar-view-all')), findsNothing);
     expect(calendar.monthViewSettings.showAgenda, isTrue);
     expect(calendar.monthViewSettings.appointmentDisplayCount, 3);
     expect(
@@ -823,12 +830,11 @@ void main() {
     expect(eventAppointment.startTime, calendarEvent.startAt);
     expect(eventAppointment.endTime, calendarEvent.endAt);
     expect(eventAppointment.color, AppColors.secondary);
-    expect(find.textContaining('3 events'), findsOneWidget);
-    expect(find.textContaining('1 task'), findsOneWidget);
-    expect(find.textContaining('more'), findsWidgets);
     expect(find.text('Prepare presentation'), findsWidgets);
 
-    await tester.tap(find.text('Tasks'));
+    await tester.tap(find.byKey(const Key('calendar-filter-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tasks').last);
     await tester.pumpAndSettle();
     var filteredAppointments = tester
         .widget<SfCalendar>(find.byType(SfCalendar))
@@ -838,7 +844,9 @@ void main() {
     expect(filteredAppointments, hasLength(1));
     expect(filteredAppointments.single.id, 'task:scheduled-task');
 
-    await tester.tap(find.text('Events'));
+    await tester.tap(find.byKey(const Key('calendar-filter-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Events').last);
     await tester.pumpAndSettle();
     filteredAppointments = tester
         .widget<SfCalendar>(find.byType(SfCalendar))
@@ -853,18 +861,46 @@ void main() {
       isTrue,
     );
 
-    await tester.tap(find.text('All'));
+    await tester.tap(find.byKey(const Key('calendar-filter-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All').last);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('calendar-view-menu')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Week').last);
+    await tester.tap(find.text('Month').last);
     await tester.pumpAndSettle();
     expect(
       tester.widget<SfCalendar>(find.byType(SfCalendar)).view,
-      CalendarView.week,
+      CalendarView.month,
+    );
+    expect(find.textContaining('more'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('calendar-view-menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('More views'), findsOneWidget);
+    for (final viewLabel in [
+      'Month',
+      'Week',
+      'Day',
+      'Schedule',
+      'Work week',
+      'Timeline week',
+      'Timeline work week',
+      'Timeline day',
+      'Timeline month',
+    ]) {
+      expect(find.text(viewLabel).last, findsOneWidget);
+    }
+    await tester.tap(find.text('Work week'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SfCalendar>(find.byType(SfCalendar)).view,
+      CalendarView.workWeek,
     );
 
-    await tester.tap(find.byKey(const Key('calendar-view-all')));
+    await tester.tap(find.byKey(const Key('calendar-view-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Schedule'));
     await tester.pumpAndSettle();
     expect(
       tester.widget<SfCalendar>(find.byType(SfCalendar)).view,
@@ -901,7 +937,9 @@ void main() {
           .appointments,
       hasLength(1),
     );
-    await tester.tap(find.byKey(const Key('calendar-view-all')));
+    await tester.tap(find.byKey(const Key('calendar-view-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Schedule'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Prepare presentation').first);
     await tester.pumpAndSettle();
@@ -917,7 +955,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('save-calendar-task')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('1 task'), findsOneWidget);
     expect(
       tester
           .widget<SfCalendar>(find.byType(SfCalendar))
@@ -940,7 +977,6 @@ void main() {
           .appointments,
       isEmpty,
     );
-    expect(find.textContaining('0 tasks'), findsOneWidget);
     expect(find.text('Completed: Prepare final presentation'), findsOneWidget);
 
     await tester.tap(find.text('Undo'));
@@ -952,6 +988,20 @@ void main() {
           .appointments,
       hasLength(1),
     );
+  });
+
+  testWidgets('Calendar controls fit an expanded window', (tester) async {
+    await _pumpApp(tester, size: const Size(1024, 900));
+
+    final router = GoRouter.of(
+      tester.element(find.byKey(const Key('home-greeting'))),
+    );
+    router.go('/tasks/calendar');
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Filter: All'), findsOneWidget);
+    expect(tester.getRect(find.byType(SfCalendar)).width, greaterThan(700));
   });
 
   testWidgets('Home header actions open honest placeholder screens', (
