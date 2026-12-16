@@ -139,6 +139,25 @@ void main() {
     await visitDestination('nav-settings', const Key('settings-title'));
   });
 
+  testWidgets('Primary page headers stay outside their scroll views', (
+    tester,
+  ) async {
+    await _pumpApp(tester, size: const Size(390, 700));
+
+    _expectHeaderOutsideScrollable(find.byKey(const Key('home-header')));
+
+    for (final destination in [
+      ('nav-tasks', const Key('tasks-title')),
+      ('nav-insights', const Key('insights-title')),
+      ('nav-goals', const Key('goals-title')),
+      ('nav-settings', const Key('settings-title')),
+    ]) {
+      await tester.tap(find.byKey(ValueKey(destination.$1)));
+      await tester.pumpAndSettle();
+      _expectHeaderOutsideScrollable(find.byKey(destination.$2));
+    }
+  });
+
   testWidgets('Shared button and snackbar styles use design tokens', (
     tester,
   ) async {
@@ -262,7 +281,7 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('goals-title'))).data,
       'Systems',
     );
-    _expectStandardGoalCards(tester);
+    expect(find.byKey(const Key('systems-empty-state')), findsOneWidget);
     expect(
       find.text('System management will be available in a later slice.'),
       findsOneWidget,
@@ -690,12 +709,18 @@ void main() {
       AppTypography.pageTitle,
     );
     _expectFlatHeaderAction(tester, find.byTooltip('Back to tasks'));
-    _expectFlatHeaderAction(tester, find.byTooltip('Go to today'));
+    expect(find.byTooltip('Go to today'), findsNothing);
+    expect(find.byKey(const Key('calendar-date-period')), findsOneWidget);
+    expect(find.byKey(const Key('calendar-filter-pill')), findsOneWidget);
+    expect(find.byKey(const Key('calendar-view-pill')), findsOneWidget);
 
     final calendar = tester.widget<SfCalendar>(find.byType(SfCalendar));
     expect(calendar.view, CalendarView.week);
     expect(calendar.appointmentBuilder, isNotNull);
-    expect(calendar.headerStyle.textAlign, TextAlign.start);
+    expect(calendar.headerHeight, 0);
+    expect(calendar.showDatePickerButton, isFalse);
+    expect(calendar.showNavigationArrow, isFalse);
+    expect(calendar.viewHeaderHeight, 56);
     expect(find.byTooltip('Filter: All'), findsOneWidget);
     expect(find.byKey(const Key('calendar-view-all')), findsNothing);
     expect(calendar.monthViewSettings.showAgenda, isTrue);
@@ -704,6 +729,23 @@ void main() {
       calendar.monthViewSettings.appointmentDisplayMode,
       MonthAppointmentDisplayMode.appointment,
     );
+
+    final addButton = tester.widget<FloatingActionButton>(
+      find.byKey(const Key('calendar-add')),
+    );
+    expect(addButton.backgroundColor, AppColors.primary);
+    expect(addButton.foregroundColor, AppColors.surface);
+    expect(addButton.shape, const CircleBorder());
+    expect(
+      tester.getSize(find.byKey(const Key('calendar-add'))),
+      const Size(64, 64),
+    );
+
+    await tester.tap(find.byKey(const Key('calendar-date-period')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('calendar-add')));
     await tester.pumpAndSettle();
@@ -1261,6 +1303,13 @@ void _expectFlatHeaderAction(WidgetTester tester, Finder action) {
     ),
   );
   expect(tester.getSize(buttonFinder), const Size.square(48));
+}
+
+void _expectHeaderOutsideScrollable(Finder header) {
+  expect(
+    find.ancestor(of: header, matching: find.byType(Scrollable)),
+    findsNothing,
+  );
 }
 
 void _expectStandardGoalCards(WidgetTester tester) {

@@ -24,6 +24,8 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
   late final CalendarController _calendarController;
   late DateTime _selectedDate;
   late CalendarView _calendarView;
+  List<DateTime> _visibleDates = const [];
+  bool _viewChangeRebuildScheduled = false;
   _CalendarFilter _filter = _CalendarFilter.all;
 
   @override
@@ -71,6 +73,8 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
   void _handleViewChanged(ViewChangedDetails details) {
     if (details.visibleDates.isEmpty) return;
     final view = _calendarController.view ?? _calendarView;
+    final visibleDates = details.visibleDates.map(_dateOnly).toList();
+    final visibleDatesChanged = !_sameDates(_visibleDates, visibleDates);
     final selectedDateIsVisible = details.visibleDates.any(
       (date) => _isSameDay(date, _selectedDate),
     );
@@ -80,17 +84,83 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
             _calendarController.displayDate ?? details.visibleDates.first,
           );
 
-    if (_calendarView == view && _isSameDay(_selectedDate, visibleDate)) {
-      return;
-    }
+    final selectedDateChanged = !_isSameDay(_selectedDate, visibleDate);
+    final viewChanged = _calendarView != view;
+    if (!viewChanged && !selectedDateChanged && !visibleDatesChanged) return;
     if (!selectedDateIsVisible) _calendarController.selectedDate = visibleDate;
-    setState(() {
-      _calendarView = view;
-      _selectedDate = visibleDate;
+    _calendarView = view;
+    _selectedDate = visibleDate;
+    _visibleDates = visibleDates;
+    if (_viewChangeRebuildScheduled) return;
+    _viewChangeRebuildScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _viewChangeRebuildScheduled = false;
+      setState(() {});
     });
   }
 
-  void _goToToday() => _setSelectedDate(DateTime.now());
+  Future<void> _chooseDate() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (date == null || !mounted) return;
+    _setSelectedDate(date);
+  }
+
+  String _calendarPeriodLabel(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
+    switch (_calendarView) {
+      case CalendarView.month:
+      case CalendarView.timelineMonth:
+        return localizations.formatMonthYear(
+          _dateOnly(_calendarController.displayDate ?? _selectedDate),
+        );
+      case CalendarView.day:
+      case CalendarView.timelineDay:
+      case CalendarView.schedule:
+        return localizations.formatFullDate(_selectedDate);
+      case CalendarView.week:
+      case CalendarView.workWeek:
+      case CalendarView.timelineWeek:
+      case CalendarView.timelineWorkWeek:
+        final range = _weekRange(context);
+        if (range.start.year != range.end.year) {
+          return '${localizations.formatMediumDate(range.start)} – '
+              '${localizations.formatMediumDate(range.end)}';
+        }
+        return '${localizations.formatShortMonthDay(range.start)} – '
+            '${localizations.formatShortMonthDay(range.end)}';
+    }
+  }
+
+  ({DateTime start, DateTime end}) _weekRange(BuildContext context) {
+    if (_visibleDates.isNotEmpty) {
+      final dates = [..._visibleDates]..sort();
+      return (start: dates.first, end: dates.last);
+    }
+
+    final localizations = MaterialLocalizations.of(context);
+    final firstDayOfWeek = localizations.firstDayOfWeekIndex;
+    final selectedWeekday = _selectedDate.weekday % 7;
+    final daysSinceWeekStart =
+        (selectedWeekday - firstDayOfWeek + DateTime.daysPerWeek) %
+        DateTime.daysPerWeek;
+    var start = _selectedDate.subtract(Duration(days: daysSinceWeekStart));
+    final isWorkWeek =
+        _calendarView == CalendarView.workWeek ||
+        _calendarView == CalendarView.timelineWorkWeek;
+    if (isWorkWeek && start.weekday == DateTime.sunday) {
+      start = start.add(const Duration(days: 1));
+    } else if (isWorkWeek && start.weekday == DateTime.saturday) {
+      start = start.add(const Duration(days: 2));
+    }
+    final end = start.add(Duration(days: isWorkWeek ? 4 : 6));
+    return (start: start, end: end);
+  }
 
   Future<void> _createTask({DateTime? initialDate}) async {
     final draft = await showCalendarTaskEditor(
@@ -444,11 +514,22 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
         ),
         title: const Text('Calendar', key: Key('task-calendar-title')),
       ),
-      floatingActionButton: FloatingActionButton(
-        key: const Key('calendar-add'),
-        tooltip: 'Add task or event',
-        onPressed: () => _showCreateOptions(_selectedDate),
-        child: const AppIcon(AppIcons.add),
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(right: AppSpacing.md),
+        child: SizedBox(
+          width: 64,
+          height: 64,
+          child: FloatingActionButton(
+            key: const Key('calendar-add'),
+            tooltip: 'Add task or event',
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.surface,
+            elevation: 4,
+            shape: const CircleBorder(),
+            onPressed: () => _showCreateOptions(_selectedDate),
+            child: const AppIcon(AppIcons.add, size: 30),
+          ),
+        ),
       ),
       body: material_ui.Localizations(
         locale: locale,
@@ -469,13 +550,41 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
                   ),
                   child: Row(
                     children: [
-                      IconButton(
-                        key: const Key('calendar-today'),
-                        tooltip: 'Go to today',
-                        onPressed: _goToToday,
-                        icon: const AppIcon(AppIcons.today),
+                      Expanded(
+                        child: TextButton(
+                          key: const Key('calendar-date-period'),
+                          onPressed: _chooseDate,
+                          style: TextButton.styleFrom(
+                            alignment: Alignment.centerLeft,
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(40, 48),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            foregroundColor: AppColors.textPrimary,
+                          ),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  _calendarPeriodLabel(context),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.sectionHeading.copyWith(
+                                    fontSize: 16,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.xxs),
+                              const AppIcon(
+                                AppIcons.chevronDown,
+                                size: 16,
+                                color: AppColors.textSecondary,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: AppSpacing.xs),
                       _CalendarFilterMenu(
                         selectedFilter: _filter,
                         onSelected: (filter) =>
@@ -496,7 +605,7 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
                     view: _calendarView,
                     dataSource: _TaskCalendarDataSource(appointments),
                     firstDayOfWeek: firstDayOfWeek == 0 ? 7 : firstDayOfWeek,
-                    headerHeight: 48,
+                    headerHeight: 0,
                     headerStyle: CalendarHeaderStyle(
                       backgroundColor: AppColors.surface,
                       textAlign: TextAlign.start,
@@ -504,7 +613,15 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    viewHeaderHeight: 40,
+                    viewHeaderHeight: switch (_calendarView) {
+                      CalendarView.week ||
+                      CalendarView.workWeek ||
+                      CalendarView.day ||
+                      CalendarView.timelineWeek ||
+                      CalendarView.timelineWorkWeek ||
+                      CalendarView.timelineDay => 56,
+                      _ => 40,
+                    },
                     viewHeaderStyle: const ViewHeaderStyle(
                       backgroundColor: AppColors.surface,
                       dayTextStyle: TextStyle(
@@ -518,8 +635,8 @@ class _TaskCalendarScreenState extends ConsumerState<TaskCalendarScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    showDatePickerButton: true,
-                    showNavigationArrow: true,
+                    showDatePickerButton: false,
+                    showNavigationArrow: false,
                     allowDragAndDrop: true,
                     allowAppointmentResize: true,
                     showCurrentTimeIndicator: true,
@@ -699,11 +816,26 @@ class _CalendarFilterMenu extends StatelessWidget {
     key: const Key('calendar-filter-menu'),
     tooltip: 'Filter: ${_calendarFilterLabel(selectedFilter)}',
     onSelected: onSelected,
-    icon: AppIcon(
-      AppIcons.filter,
-      color: selectedFilter == _CalendarFilter.all
-          ? AppColors.textSecondary
-          : AppColors.primary,
+    child: _CalendarControlPill(
+      key: const Key('calendar-filter-pill'),
+      children: [
+        Flexible(
+          child: Text(
+            _calendarFilterLabel(selectedFilter),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        const AppIcon(
+          AppIcons.chevronDown,
+          size: 18,
+          color: AppColors.textSecondary,
+        ),
+      ],
     ),
     itemBuilder: (context) => [
       for (final filter in _calendarFilters)
@@ -776,35 +908,55 @@ class _CalendarViewMenu extends StatelessWidget {
           ),
         ),
     ],
-    child: Container(
-      height: 48,
-      constraints: const BoxConstraints(minWidth: 96),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(AppRadii.control),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
+    child: _CalendarControlPill(
+      key: const Key('calendar-view-pill'),
+      children: [
+        Flexible(
+          child: Text(
             _calendarViewLabel(selectedView),
-            style: const TextStyle(
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
               color: AppColors.textPrimary,
-              fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(width: AppSpacing.xxs),
-          const AppIcon(
-            AppIcons.chevronDown,
-            size: 18,
-            color: AppColors.textSecondary,
-          ),
+        ),
+        const AppIcon(
+          AppIcons.chevronDown,
+          size: 18,
+          color: AppColors.textSecondary,
+        ),
+      ],
+    ),
+  );
+}
+
+class _CalendarControlPill extends StatelessWidget {
+  const _CalendarControlPill({required this.children, super.key});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 48, maxWidth: 136),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.sm,
+      vertical: AppSpacing.xs,
+    ),
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      border: Border.all(color: AppColors.border),
+      borderRadius: BorderRadius.circular(AppRadii.feature),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var index = 0; index < children.length; index++) ...[
+          if (index > 0) const SizedBox(width: AppSpacing.xs),
+          children[index],
         ],
-      ),
+      ],
     ),
   );
 }
@@ -866,6 +1018,14 @@ bool _isSameDay(DateTime first, DateTime second) =>
     first.year == second.year &&
     first.month == second.month &&
     first.day == second.day;
+
+bool _sameDates(List<DateTime> first, List<DateTime> second) {
+  if (first.length != second.length) return false;
+  for (var index = 0; index < first.length; index++) {
+    if (!_isSameDay(first[index], second[index])) return false;
+  }
+  return true;
+}
 
 DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 

@@ -181,67 +181,82 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
           constraints: const BoxConstraints(
             maxWidth: AppBreakpoints.contentMaxWidth,
           ),
-          child: SingleChildScrollView(
-            key: const PageStorageKey<String>('tasks-scroll'),
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xl,
-              AppSpacing.md,
-              AppSpacing.xl,
-              112,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _TasksHeader(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.md,
+                  AppSpacing.xl,
+                  AppSpacing.sm,
+                ),
+                child: _TasksHeader(
                   onCalendar: () => context.push(
                     '/tasks/calendar?date=${taskDateKey(_selectedDate)}',
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                TaskWeekDateSelector(
-                  selectedDate: _selectedDate,
-                  onDateSelected: _selectDate,
-                  onWeekShift: _shiftWeek,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                _TaskSearchField(
-                  controller: _searchController,
-                  hasQuery: _searchQuery.isNotEmpty,
-                  onChanged: (value) => setState(() => _searchQuery = value),
-                  onClear: _clearSearch,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                _TaskFilters(
-                  selected: _filter,
-                  counts: _filterCounts(tasks),
-                  onSelected: _selectFilter,
-                  sort: _sort,
-                  onSortChanged: (sort) => setState(() => _sort = sort),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                _TaskListPanel(
-                  tasks: matchingTasks,
-                  filter: _filter,
-                  selectedDate: _selectedDate,
-                  completedOn: _completedOn,
-                  onEdit: _editTask,
-                  onDelete: _deleteTask,
-                  searchQuery: _searchQuery,
-                  onClearSearch: _clearSearch,
-                  hasAnyTasks: tasks.isNotEmpty,
-                  onCreateTask: () => _editTask(),
-                  onViewActiveTasks: () => _selectFilter(TaskFilter.all),
-                  onShowAllCompleted: _showAllCompleted,
-                  onCompletionChanged: (task, value) =>
-                      setTaskCompletionWithUndo(
-                        context: context,
-                        controller: ref.read(tasksProvider.notifier),
-                        task: task,
-                        isCompleted: value,
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  key: const PageStorageKey<String>('tasks-scroll'),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    0,
+                    AppSpacing.xl,
+                    112,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TaskWeekDateSelector(
+                        selectedDate: _selectedDate,
+                        onDateSelected: _selectDate,
+                        onWeekShift: _shiftWeek,
                       ),
+                      const SizedBox(height: AppSpacing.md),
+                      _TaskSearchField(
+                        controller: _searchController,
+                        hasQuery: _searchQuery.isNotEmpty,
+                        onChanged: (value) =>
+                            setState(() => _searchQuery = value),
+                        onClear: _clearSearch,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _TaskFilters(
+                        selected: _filter,
+                        counts: _filterCounts(tasks),
+                        onSelected: _selectFilter,
+                        sort: _sort,
+                        onSortChanged: (sort) => setState(() => _sort = sort),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      _TaskListPanel(
+                        tasks: matchingTasks,
+                        filter: _filter,
+                        selectedDate: _selectedDate,
+                        completedOn: _completedOn,
+                        onEdit: _editTask,
+                        onDelete: _deleteTask,
+                        searchQuery: _searchQuery,
+                        onClearSearch: _clearSearch,
+                        hasAnyTasks: tasks.isNotEmpty,
+                        onCreateTask: () => _editTask(),
+                        onViewActiveTasks: () => _selectFilter(TaskFilter.all),
+                        onShowAllCompleted: _showAllCompleted,
+                        onCompletionChanged: (task, value) =>
+                            setTaskCompletionWithUndo(
+                              context: context,
+                              controller: ref.read(tasksProvider.notifier),
+                              task: task,
+                              isCompleted: value,
+                            ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

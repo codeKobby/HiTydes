@@ -28,30 +28,46 @@ class HomeScreen extends ConsumerWidget {
         constraints: const BoxConstraints(
           maxWidth: AppBreakpoints.contentMaxWidth,
         ),
-        child: ListView(
-          key: const PageStorageKey<String>('home-scroll'),
-          padding: EdgeInsets.fromLTRB(
-            horizontalPadding,
-            AppSpacing.md,
-            horizontalPadding,
-            AppSpacing.xl,
-          ),
+        child: Column(
           children: [
-            const _HomeHeader(),
-            const SizedBox(height: AppSpacing.xs),
-            _HomeGreeting(today: today),
-            const SizedBox(height: AppSpacing.xl),
-            _DailyOverview(today: today),
-            const SizedBox(height: AppSpacing.xxl),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text("Today's activities", style: AppTypography.sectionHeading),
-                const SizedBox(height: AppSpacing.sm),
-                _DailyActivities(today: today),
-              ],
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPadding,
+                AppSpacing.md,
+                horizontalPadding,
+                AppSpacing.xs,
+              ),
+              child: const _HomeHeader(),
             ),
-            _UpcomingSection(today: today),
+            Expanded(
+              child: ListView(
+                key: const PageStorageKey<String>('home-scroll'),
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPadding,
+                  0,
+                  horizontalPadding,
+                  AppSpacing.xl,
+                ),
+                children: [
+                  _HomeGreeting(today: today),
+                  const SizedBox(height: AppSpacing.xl),
+                  _DailyOverview(today: today),
+                  const SizedBox(height: AppSpacing.xxl),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Today's activities",
+                        style: AppTypography.sectionHeading,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _DailyActivities(today: today),
+                    ],
+                  ),
+                  _UpcomingSection(today: today),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -93,6 +109,7 @@ class _HomeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      key: const Key('home-header'),
       children: [
         Text(
           'Hitydes',
@@ -109,6 +126,7 @@ class _HomeHeader extends StatelessWidget {
                 onPressed: () => context.push('/needs-input'),
                 icon: AppIcons.help,
               ),
+              const SizedBox(width: AppSpacing.xs),
               _HeaderAction(
                 tooltip: 'Notifications',
                 onPressed: () => context.push('/notifications'),

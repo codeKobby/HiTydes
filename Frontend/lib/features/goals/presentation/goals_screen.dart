@@ -72,63 +72,83 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
         return Center(
           child: SizedBox(
             width: width,
-            child: ListView(
-              key: const PageStorageKey<String>('goals-scroll'),
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                AppSpacing.md,
-                AppSpacing.xl,
-                AppSpacing.xl,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _GoalsHeader(
-                  title: widget.section == GoalsSection.systems
-                      ? 'Systems'
-                      : 'Goals',
-                  isSystems: widget.section == GoalsSection.systems,
-                  onAction: _handleHeaderAction,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.md,
+                    AppSpacing.xl,
+                    0,
+                  ),
+                  child: _GoalsHeader(
+                    title: widget.section == GoalsSection.systems
+                        ? 'Systems'
+                        : 'Goals',
+                    isSystems: widget.section == GoalsSection.systems,
+                    onAction: _handleHeaderAction,
+                  ),
                 ),
-                if (widget.section == GoalsSection.systems) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  const _SystemsEmptyState(),
-                ] else ...[
-                  const SizedBox(height: AppSpacing.md),
-                  _GoalsSummary(goals: goals),
-                  const SizedBox(height: AppSpacing.md),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    runSpacing: AppSpacing.xs,
+                Expanded(
+                  child: ListView(
+                    key: const PageStorageKey<String>('goals-scroll'),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.xl,
+                      0,
+                      AppSpacing.xl,
+                      AppSpacing.xl,
+                    ),
                     children: [
-                      _GoalFilterButton(
-                        selected: _filter,
-                        goals: goals,
-                        onSelected: (filter) =>
-                            setState(() => _filter = filter),
-                      ),
-                      _GoalSortButton(
-                        selected: _sort,
-                        onSelected: (sort) => setState(() => _sort = sort),
-                      ),
+                      if (widget.section == GoalsSection.systems) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        const _SystemsEmptyState(),
+                      ] else ...[
+                        const SizedBox(height: AppSpacing.md),
+                        _GoalsSummary(goals: goals),
+                        const SizedBox(height: AppSpacing.md),
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          runSpacing: AppSpacing.xs,
+                          children: [
+                            _GoalFilterButton(
+                              selected: _filter,
+                              goals: goals,
+                              onSelected: (filter) =>
+                                  setState(() => _filter = filter),
+                            ),
+                            _GoalSortButton(
+                              selected: _sort,
+                              onSelected: (sort) =>
+                                  setState(() => _sort = sort),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        if (visibleGoals.isEmpty)
+                          _GoalsEmptyState(
+                            filter: _filter,
+                            onAdd: _openGoalEditor,
+                          )
+                        else
+                          for (
+                            var index = 0;
+                            index < visibleGoals.length;
+                            index++
+                          ) ...[
+                            if (index > 0)
+                              const SizedBox(height: AppSpacing.md),
+                            _GoalCard(
+                              goal: visibleGoals[index],
+                              onEdit: () =>
+                                  _openGoalEditor(goal: visibleGoals[index]),
+                              onViewSystems: _openSystems,
+                            ),
+                          ],
+                      ],
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  if (visibleGoals.isEmpty)
-                    _GoalsEmptyState(filter: _filter, onAdd: _openGoalEditor)
-                  else
-                    for (
-                      var index = 0;
-                      index < visibleGoals.length;
-                      index++
-                    ) ...[
-                      if (index > 0) const SizedBox(height: AppSpacing.md),
-                      _GoalCard(
-                        goal: visibleGoals[index],
-                        onEdit: () =>
-                            _openGoalEditor(goal: visibleGoals[index]),
-                        onViewSystems: _openSystems,
-                      ),
-                    ],
-                ],
+                ),
               ],
             ),
           ),
