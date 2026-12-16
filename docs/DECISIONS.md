@@ -75,6 +75,16 @@ Dates below are the design-conversation lock, recorded in the repository on 2026
 **Alternatives:** Ad-hoc generation in an editor, or a one-shot scaffold of every planned file. The one-shot archive was requested and never produced. The next instruction was to build and verify one step at a time.  
 **Reason:** Keep implementation traceable to the product and architecture, and avoid a tree of empty modules.
 
+### D-015 — Basic onboarding precedes account creation
+**Date:** 2026-12-16
+**Decision:** New users see a brief welcome screen, then a guided sequence of optional personal-context prompts before an editable value preview and account creation. The sequence has no global Skip action, and users may continue without answering. Date of birth is optional and its purpose is explained. Returning users can sign in from welcome. Attach answers to a new account only after verification and retain them as user-reported context. Goal investigation and system design remain separate and optional.
+**Reason:** Show product value before asking for an account while respecting choice and avoiding a mandatory goal questionnaire.
+
+### D-016 — Frontend authentication uses a replaceable repository boundary
+**Date:** 2026-12-16
+**Decision:** Build onboarding and authentication UI against an `AuthRepository` contract with a local preview adapter. Connect Supabase Auth and account-context persistence when the backend integration contract is ready. The local adapter must clearly identify preview-only behavior and must not claim to send email or contact Apple or Google.
+**Reason:** Finish and review the frontend flow without coupling its screens to an unfinished backend or misleading users about authentication.
+
 ## Proposed decisions requiring validation
 - How Flutter and FastAPI share Supabase authentication. Supabase is the working platform for PostgreSQL, auth, and file storage. The token flow is not settled.
 - Flutter state-management conventions beyond Riverpod, and feature-folder depth. The target feature split is data, domain, and presentation, combined when a feature is still small.

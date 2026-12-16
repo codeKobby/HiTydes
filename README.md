@@ -21,7 +21,7 @@ Hitydes is a personal systems management platform that helps people improve area
 - Background processing: Python workers
 - Semantic retrieval: pgvector selectively
 
-The Flutter application lives in `Frontend/`; repository-wide documentation and configuration stay at the root. The Home and responsive navigation shell are the first implemented slice. The FastAPI backend has not started yet. See `docs/ROADMAP.md`.
+The Flutter application lives in `Frontend/`; repository-wide documentation and configuration stay at the root. The app includes the Home and responsive navigation shell, plus onboarding and authentication screens that currently use a local preview adapter. The FastAPI foundation exists, but Supabase Auth and account-context persistence are not connected yet. See `docs/ROADMAP.md`.
 
 ## Repository layout
 

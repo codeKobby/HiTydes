@@ -8,6 +8,7 @@ import 'package:hitydes/app.dart';
 import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:hitydes/core/navigation/app_shell.dart';
 import 'package:hitydes/core/theme/app_tokens.dart';
+import 'package:hitydes/features/auth/auth_state.dart';
 import 'package:hitydes/features/tasks/presentation/task_calendar_events.dart';
 import 'package:hitydes/features/tasks/presentation/task_calendar_screen.dart';
 import 'package:hitydes/features/tasks/presentation/task_date_format.dart';
@@ -46,7 +47,7 @@ void main() {
   ) async {
     await _pumpApp(tester);
 
-    expect(find.text('Hitydes'), findsOneWidget);
+    expect(find.text('Hitydes'), findsNothing);
     final localizations = MaterialLocalizations.of(
       tester.element(find.byKey(const Key('home-today'))),
     );
@@ -114,10 +115,7 @@ void main() {
   ) async {
     await _pumpApp(tester);
 
-    expect(
-      tester.widget<Text>(find.text('Hitydes')).style,
-      AppTypography.brand.copyWith(color: AppColors.textPrimary),
-    );
+    expect(find.text('Hitydes'), findsNothing);
     for (final tooltip in ['Notifications', 'Needs your input']) {
       _expectFlatHeaderAction(tester, find.byTooltip(tooltip));
     }
@@ -1272,6 +1270,9 @@ Future<void> _pumpApp(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        authSessionProvider.overrideWith(
+          (ref) => const AuthSession(email: 'tester@hitydes.local'),
+        ),
         if (initialTasks != null)
           tasksProvider.overrideWith(() => _FixedTasksController(initialTasks)),
         if (initialEvents != null)

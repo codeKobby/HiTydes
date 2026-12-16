@@ -224,18 +224,6 @@ class _Sidebar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xl,
-              AppSpacing.xxl,
-              AppSpacing.xl,
-              AppSpacing.md,
-            ),
-            child: Text(
-              'Hitydes',
-              style: AppTypography.brand.copyWith(color: AppColors.textPrimary),
-            ),
-          ),
           Expanded(
             child: NavigationRail(
               key: const Key('app-navigation-rail'),

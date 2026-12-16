@@ -34,11 +34,6 @@ abstract final class AppRadii {
 }
 
 abstract final class AppTypography {
-  static const brand = TextStyle(
-    fontSize: 24,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -0.4,
-  );
   static const pageTitle = TextStyle(
     fontSize: 22,
     fontWeight: FontWeight.w700,

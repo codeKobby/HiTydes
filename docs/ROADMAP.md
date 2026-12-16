@@ -1,7 +1,7 @@
 # Implementation roadmap
 
 ## Current position
-The Flutter app has Home, the responsive navigation shell, Tasks, the task calendar, Goals, and an Insights overview. Task and goal records currently live in Riverpod memory and do not survive an app restart. The FastAPI backend, API client, authentication, onboarding, and persistent application data have not started.
+The Flutter app has Home, the responsive navigation shell, Tasks, the task calendar, Goals, an Insights overview, and frontend onboarding/auth flows backed by a local preview adapter. Task and goal records currently live in Riverpod memory and do not survive an app restart. The FastAPI foundation and API client exist; Supabase Auth, account-context persistence, and persistent product data are not integrated yet.
 
 The next stage is application foundations, followed by one account-aware product slice. The existing frontend is a base to connect, not a reason to build another major screen first. Settings expansion remains deferred and does not block this sequence.
 
@@ -11,7 +11,7 @@ Build one verifiable slice at a time. Keep the modular monolith, add feature mod
 1. Verify the local Git, Flutter, Dart, and Python toolchains and establish safe development configuration.
 2. Build and connect the FastAPI foundation.
 3. Settle the Supabase Auth token and database access strategy before exposing protected endpoints.
-4. Add authentication, then brief and skippable onboarding.
+4. Add a brief welcome screen, guided pre-account onboarding, and a value preview, then authentication. Returning users can sign in from welcome.
 5. Make independent tasks persistent end to end across the existing Home, Tasks, and Calendar surfaces.
 6. Expand the core domain, then add personal context and intelligence only when the records and workflows they depend on exist.
 
@@ -26,23 +26,24 @@ Work in small steps and verify each process before connecting them.
 
 **Completion:** The backend starts locally, reports readiness against its configured development infrastructure, and the Flutter app can reach its health endpoint. Do not add unused feature modules or future domain tables in this milestone.
 
-## Milestone 1 — Identity and authentication
+## Milestone 1 — Pre-account onboarding and identity
+- Show new users a short welcome, guided basic-context flow, and editable value preview before account creation. Keep every answer optional, including date of birth.
+- Let returning users bypass onboarding and sign in directly.
 - Integrate Supabase Auth for registration, sign-in, session restoration, and sign-out.
 - Associate the authenticated identity with the application profile and account boundary.
-- Add authentication-aware routing and the minimum account controls needed for the auth flow.
+- After a new account is verified, attach volunteered onboarding answers as user-reported context. Do not overwrite context when an existing user signs in.
+- Add authentication-aware routing, email confirmation and password recovery, and the minimum account controls needed for the auth flow.
 - Before adding protected endpoints, record in DECISIONS.md how FastAPI verifies Supabase access tokens and how database access controls are enforced, including the role of PostgreSQL row-level security.
 - Enforce ownership in application services; derive the acting user from the verified identity rather than client-supplied ownership fields.
 
-**Completion:** A user can authenticate and reach protected application functionality, and requests cannot read or change another account's records.
+**Completion:** A new user can move through the guided basic onboarding with or without sharing answers, review the value preview, create and verify an account, and reach Home. A returning user can sign in directly. Requests cannot read or change another account's records.
 
-## Milestone 2 — Onboarding and initial context
-- Add a first-run flow after authentication with minimal profile setup.
-- Let the user optionally provide useful starting context or say what they want to work on.
-- Keep any volunteered starting context explicitly user-reported and attributable; defer the broader context model and retrieval to Milestone 7.
-- Allow onboarding to be skipped and information to be completed or updated later.
-- Do not require a goal, system, full life-area setup, or fixed personal questionnaire.
+## Milestone 2 — Goal understanding
+- Keep detailed, adaptive investigation separate from basic onboarding and make starting a goal optional.
+- When the goal workflow exists, investigate the desired change, previous attempts, obstacles, constraints, and preferences as relevant to that goal.
+- Confirm the user's understanding before any system proposal. Do not require every question for every goal.
 
-**Completion:** A newly registered user can complete or skip onboarding and reach Home; onboarding does not block later use of the app.
+**Completion:** A user can create or use the app without a goal, and can later investigate a goal in a distinct flow without repeating context already known and confirmed.
 
 ## Milestone 3 — Persistent independent tasks
 Ship the first complete product slice through Flutter, FastAPI, and PostgreSQL. Tasks must remain useful without a goal or system.

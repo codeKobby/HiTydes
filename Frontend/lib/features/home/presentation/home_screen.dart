@@ -111,10 +111,6 @@ class _HomeHeader extends StatelessWidget {
     return Row(
       key: const Key('home-header'),
       children: [
-        Text(
-          'Hitydes',
-          style: AppTypography.brand.copyWith(color: AppColors.textPrimary),
-        ),
         const Spacer(),
         Transform.translate(
           offset: const Offset(AppSpacing.xs, 0),

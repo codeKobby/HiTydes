@@ -6,7 +6,7 @@ Professional, calm, clear, minimal, and information-rich without visual noise. T
 ## Rules
 - Establish design tokens before building feature screens.
 - Use consistent typography, spacing, color, elevation, borders, and radii.
-- Repeated roles use the same semantic style across screens. Page titles, brand wordmarks, section headings, controls, and header actions must not drift between destinations.
+- Repeated roles use the same semantic style across screens. Page titles, section headings, controls, and header actions must not drift between destinations. Do not repeat the Hitydes wordmark in app screen headers.
 - Before adding a UI style, inspect the shared theme and existing examples of that role. Prefer shared tokens and components; document any intentional exception.
 - Avoid gratuitous gradients, decorative eyebrows, excessive cards, and arbitrary visual effects.
 - Use color semantically and accessibly.
@@ -64,11 +64,10 @@ The bottom navigation and sidebar belong to the five primary destinations. Inner
 Filled buttons use a cobalt surface and white label for primary actions. Outlined buttons use cobalt text for secondary actions, and text buttons are reserved for low-emphasis actions. These button types share the 8px control radius and 44px minimum height. Page-header icon actions are flat with transparent backgrounds, a 48px tap target, and the same radius. Disabled controls use the disabled token.
 
 ## Typography
-Use shared semantic styles from `AppTypography` in `Frontend/lib/core/theme/app_tokens.dart` for brand wordmarks, page titles, the Home greeting, and section headings. Page titles share one style across primary destinations and inner pages. Keep differences for distinct roles, not individual screens.
+Use shared semantic styles from `AppTypography` in `Frontend/lib/core/theme/app_tokens.dart` for page titles, the Home greeting, and section headings. Page titles share one style across primary destinations and inner pages. Keep differences for distinct roles, not individual screens.
 
 | Role | Style |
 |---|---|
-| Brand wordmark | 24px, bold, -0.4 letter spacing |
 | Page title | 22px, bold, -0.3 letter spacing |
 | Home greeting | 24px, bold, -0.4 letter spacing |
 | Section heading | 18px, semibold |
