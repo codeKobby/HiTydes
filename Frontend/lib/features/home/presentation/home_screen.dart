@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:hitydes/core/icons/app_icon.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,18 +7,17 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_empty_state_illustration.dart';
 import '../../tasks/presentation/task_completion_feedback.dart';
+import '../../tasks/presentation/task_calendar_events.dart';
 import '../../tasks/presentation/task_date_format.dart';
 import '../../tasks/presentation/tasks_controller.dart';
-import 'selected_home_date_provider.dart';
+import 'home_upcoming_items.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selectedDate = ref.watch(selectedHomeDateProvider);
-    final isToday = _isSameDay(selectedDate, DateTime.now());
-    final localizations = MaterialLocalizations.of(context);
+    final today = taskDateOnly(DateTime.now());
     final screenWidth = MediaQuery.sizeOf(context).width;
     final horizontalPadding = ((screenWidth - 308) / 2)
         .clamp(AppSpacing.xxs, AppSpacing.xl)
@@ -41,25 +39,19 @@ class HomeScreen extends ConsumerWidget {
           children: [
             const _HomeHeader(),
             const SizedBox(height: AppSpacing.xs),
-            _HomeGreeting(selectedDate: selectedDate),
+            _HomeGreeting(today: today),
             const SizedBox(height: AppSpacing.xl),
-            const _WeekCalendar(),
-            const SizedBox(height: AppSpacing.xl),
-            const _DailyOverview(),
+            _DailyOverview(today: today),
             const SizedBox(height: AppSpacing.xxl),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  isToday
-                      ? "Today's activities"
-                      : 'Activities for ${formatTaskDateLabel(selectedDate, localizations)}',
-                  style: AppTypography.sectionHeading,
-                ),
+                Text("Today's activities", style: AppTypography.sectionHeading),
                 const SizedBox(height: AppSpacing.sm),
-                _DailyActivities(selectedDate: selectedDate),
+                _DailyActivities(today: today),
               ],
             ),
+            _UpcomingSection(today: today),
           ],
         ),
       ),
@@ -68,9 +60,9 @@ class HomeScreen extends ConsumerWidget {
 }
 
 class _HomeGreeting extends StatelessWidget {
-  const _HomeGreeting({required this.selectedDate});
+  const _HomeGreeting({required this.today});
 
-  final DateTime selectedDate;
+  final DateTime today;
 
   @override
   Widget build(BuildContext context) {
@@ -86,10 +78,9 @@ class _HomeGreeting extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xxs),
         Text(
-          formatTaskDateLabel(selectedDate, localizations),
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          formatTaskDateLabel(today, localizations),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: AppColors.textSecondary),
         ),
       ],
     );
@@ -152,140 +143,14 @@ class _HeaderAction extends StatelessWidget {
   }
 }
 
-class _WeekCalendar extends ConsumerWidget {
-  const _WeekCalendar();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selectedDate = ref.watch(selectedHomeDateProvider);
-    final dateController = ref.read(selectedHomeDateProvider.notifier);
-    final localizations = MaterialLocalizations.of(context);
-    final weekStart = _startOfWeek(
-      selectedDate,
-      localizations.firstDayOfWeekIndex,
-    );
-
-    return Semantics(
-      customSemanticsActions: {
-        CustomSemanticsAction(label: 'Previous week'): () =>
-            dateController.shiftWeek(-1),
-        CustomSemanticsAction(label: 'Next week'): () =>
-            dateController.shiftWeek(1),
-      },
-      child: GestureDetector(
-        key: const Key('home-week-days'),
-        onHorizontalDragEnd: (details) {
-          final velocity = details.primaryVelocity;
-          if (velocity == null || velocity == 0) return;
-          dateController.shiftWeek(velocity > 0 ? -1 : 1);
-        },
-        child: Row(
-          children: [
-            for (var offset = 0; offset < 7; offset++)
-              Expanded(
-                child: _WeekdayButton(
-                  date: weekStart.add(Duration(days: offset)),
-                  selected: _isSameDay(
-                    weekStart.add(Duration(days: offset)),
-                    selectedDate,
-                  ),
-                  onPressed: dateController.select,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _WeekdayButton extends StatelessWidget {
-  const _WeekdayButton({
-    required this.date,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final DateTime date;
-  final bool selected;
-  final ValueChanged<DateTime> onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final localizations = MaterialLocalizations.of(context);
-    final isToday = _isSameDay(date, DateTime.now());
-    final foregroundColor = isToday
-        ? AppColors.primary
-        : AppColors.textSecondary;
-
-    return Semantics(
-      label: localizations.formatFullDate(date),
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected ? AppColors.primary : Colors.transparent,
-        borderRadius: BorderRadius.circular(AppRadii.input),
-        child: InkWell(
-          key: ValueKey('home-day-${_dateKey(date)}'),
-          borderRadius: BorderRadius.circular(AppRadii.input),
-          onTap: () => onPressed(date),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 64),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppSpacing.xs,
-                horizontal: AppSpacing.xxs,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _weekdayShortLabel(date, localizations),
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: selected ? AppColors.surface : foregroundColor,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    '${date.day}',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: selected
-                          ? AppColors.surface
-                          : isToday
-                          ? AppColors.primary
-                          : AppColors.textPrimary,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Container(
-                    width: 4,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: isToday && !selected
-                          ? AppColors.primary
-                          : Colors.transparent,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _DailyOverview extends ConsumerWidget {
-  const _DailyOverview();
+  const _DailyOverview({required this.today});
+
+  final DateTime today;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tasks = ref.watch(tasksProvider);
-    final selectedDate = ref.watch(selectedHomeDateProvider);
     final items = [
       _OverviewItem(
         label: 'Scheduled',
@@ -294,13 +159,13 @@ class _DailyOverview extends ConsumerWidget {
               (task) =>
                   !task.isCompleted &&
                   task.scheduledAt != null &&
-                  _isSameDay(task.scheduledAt!, selectedDate),
+                  isSameTaskDate(task.scheduledAt!, today),
             )
             .length,
         filter: 'scheduled',
       ),
       _OverviewItem(
-        label: 'Anytime',
+        label: 'Flexible',
         count: tasks
             .where((task) => !task.isCompleted && task.scheduledAt == null)
             .length,
@@ -308,23 +173,38 @@ class _DailyOverview extends ConsumerWidget {
       ),
       _OverviewItem(
         label: 'Completed',
-        count: tasks.where((task) => task.isCompleted).length,
+        count: tasks
+            .where(
+              (task) =>
+                  task.isCompleted &&
+                  task.completedAt != null &&
+                  isSameTaskDate(task.completedAt!, today),
+            )
+            .length,
         filter: 'completed',
       ),
     ];
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var index = 0; index < items.length; index++) ...[
-          if (index > 0) const SizedBox(width: AppSpacing.xs),
-          Expanded(
-            child: _OverviewCard(
-              item: items[index],
-              selectedDate: selectedDate,
-            ),
-          ),
-        ],
+        Text(
+          'Today',
+          key: const Key('home-today'),
+          style: AppTypography.sectionHeading,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var index = 0; index < items.length; index++) ...[
+              if (index > 0) const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: _OverviewCard(item: items[index], today: today),
+              ),
+            ],
+          ],
+        ),
       ],
     );
   }
@@ -343,15 +223,20 @@ class _OverviewItem {
 }
 
 class _OverviewCard extends StatelessWidget {
-  const _OverviewCard({required this.item, required this.selectedDate});
+  const _OverviewCard({required this.item, required this.today});
 
   final _OverviewItem item;
-  final DateTime selectedDate;
+  final DateTime today;
 
   @override
   Widget build(BuildContext context) {
+    final dateKey = taskDateKey(today);
+    final completedDate = item.filter == 'completed'
+        ? '&completedOn=$dateKey'
+        : '';
+
     return Semantics(
-      label: '${item.label}, ${item.count} tasks',
+      label: '${item.label} today, ${item.count} tasks',
       button: true,
       child: ExcludeSemantics(
         child: Material(
@@ -360,7 +245,7 @@ class _OverviewCard extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(AppRadii.surface),
             onTap: () => context.go(
-              '/tasks?filter=${item.filter}&date=${_dateKey(selectedDate)}',
+              '/tasks?filter=${item.filter}&date=$dateKey$completedDate',
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 92),
@@ -420,9 +305,9 @@ class _OverviewCard extends StatelessWidget {
 }
 
 class _DailyActivities extends ConsumerWidget {
-  const _DailyActivities({required this.selectedDate});
+  const _DailyActivities({required this.today});
 
-  final DateTime selectedDate;
+  final DateTime today;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -432,7 +317,7 @@ class _DailyActivities extends ConsumerWidget {
             .where(
               (task) =>
                   task.scheduledAt != null &&
-                  _isSameDay(task.scheduledAt!, selectedDate),
+                  isSameTaskDate(task.scheduledAt!, today),
             )
             .toList()
           ..sort(
@@ -454,8 +339,114 @@ class _DailyActivities extends ConsumerWidget {
         if (scheduled.isNotEmpty && anytime.isNotEmpty)
           const SizedBox(height: AppSpacing.md),
         if (anytime.isNotEmpty)
-          _ActivityGroup(label: 'Anytime', tasks: anytime),
+          _ActivityGroup(label: 'Flexible', tasks: anytime),
       ],
+    );
+  }
+}
+
+class _UpcomingSection extends ConsumerWidget {
+  const _UpcomingSection({required this.today});
+
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = upcomingHomeItems(
+      tasks: ref.watch(tasksProvider),
+      events: ref.watch(calendarEventsProvider),
+      today: today,
+    );
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xxl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Coming up', style: AppTypography.sectionHeading),
+          const SizedBox(height: AppSpacing.sm),
+          for (var index = 0; index < items.length; index++) ...[
+            if (index > 0)
+              const Divider(height: AppSpacing.xs, color: AppColors.border),
+            _UpcomingItemRow(item: items[index]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _UpcomingItemRow extends StatelessWidget {
+  const _UpcomingItemRow({required this.item});
+
+  final HomeUpcomingItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
+    final isTask = item.kind == HomeUpcomingItemKind.task;
+    final typeLabel = isTask ? 'Task' : 'Event';
+    final dateLabel = formatTaskDateLabel(item.startAt, localizations);
+    final timeLabel = item.isAllDay
+        ? 'All day'
+        : localizations.formatTimeOfDay(TimeOfDay.fromDateTime(item.startAt));
+    final accent = isTask ? AppColors.primary : AppColors.secondary;
+    final scheduleLabel = '$dateLabel · $timeLabel · $typeLabel';
+
+    return Semantics(
+      label: '${item.title}, $scheduleLabel',
+      button: true,
+      child: ExcludeSemantics(
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadii.input),
+          child: InkWell(
+            key: ValueKey('upcoming-${item.kind.name}-${item.id}'),
+            borderRadius: BorderRadius.circular(AppRadii.input),
+            onTap: () => context.push(
+              '/tasks/calendar?date=${taskDateKey(item.startAt)}',
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(
+                      child: AppIcon(
+                        isTask ? AppIcons.taskList : AppIcons.calendarMonth,
+                        size: 20,
+                        color: accent,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.title,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w500),
+                        ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          scheduleLabel,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -497,9 +488,8 @@ class _ActivityTaskRow extends ConsumerWidget {
     final scheduledAt = task.scheduledAt;
     final subtitle = scheduledAt == null
         ? 'Flexible'
-        : MaterialLocalizations.of(
-            context,
-          ).formatTimeOfDay(TimeOfDay.fromDateTime(scheduledAt));
+        : MaterialLocalizations.of(context)
+              .formatTimeOfDay(TimeOfDay.fromDateTime(scheduledAt));
 
     return Row(
       children: [
@@ -521,16 +511,14 @@ class _ActivityTaskRow extends ConsumerWidget {
               children: [
                 Text(
                   task.title,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: AppSpacing.xxs),
                 Text(
                   subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -551,7 +539,7 @@ class _ActivitiesEmptyState extends StatelessWidget {
         kind: AppEmptyStateIllustrationKind.calendar,
       ),
       title: 'Your day is open',
-      description: 'Scheduled commitments and flexible tasks for this date will appear here.',
+      description: 'Scheduled commitments and flexible tasks for today will appear here.',
       action: AppEmptyStateAction(
         label: 'View tasks',
         icon: AppIcons.taskList,
@@ -560,29 +548,6 @@ class _ActivitiesEmptyState extends StatelessWidget {
       ),
     );
   }
-}
-
-bool _isSameDay(DateTime first, DateTime second) =>
-    first.year == second.year &&
-    first.month == second.month &&
-    first.day == second.day;
-
-DateTime _startOfWeek(DateTime date, int firstDayOfWeekIndex) {
-  final firstWeekday = firstDayOfWeekIndex == 0
-      ? DateTime.sunday
-      : firstDayOfWeekIndex;
-  final daysSinceWeekStart = (date.weekday - firstWeekday + 7) % 7;
-  return DateTime(date.year, date.month, date.day - daysSinceWeekStart);
-}
-
-String _dateKey(DateTime date) =>
-    '${date.year.toString().padLeft(4, '0')}-'
-    '${date.month.toString().padLeft(2, '0')}-'
-    '${date.day.toString().padLeft(2, '0')}';
-
-String _weekdayShortLabel(DateTime date, MaterialLocalizations localizations) {
-  final weekday = localizations.formatFullDate(date).split(',').first.trim();
-  return weekday.length <= 3 ? weekday : weekday.substring(0, 3);
 }
 
 String _greetingFor(DateTime date) {

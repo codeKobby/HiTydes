@@ -8,8 +8,8 @@ import 'package:hitydes/app.dart';
 import 'package:hitydes/core/icons/app_icon.dart';
 import 'package:hitydes/core/navigation/app_shell.dart';
 import 'package:hitydes/core/theme/app_tokens.dart';
-import 'package:hitydes/features/home/presentation/selected_home_date_provider.dart';
 import 'package:hitydes/features/tasks/presentation/task_calendar_events.dart';
+import 'package:hitydes/features/tasks/presentation/task_calendar_screen.dart';
 import 'package:hitydes/features/tasks/presentation/task_date_format.dart';
 import 'package:hitydes/features/tasks/presentation/tasks_controller.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
@@ -44,23 +44,20 @@ void main() {
   testWidgets('Home starts empty and exposes five destinations', (
     tester,
   ) async {
-    await _pumpApp(tester, initialDate: DateTime(2026, 11, 27));
+    await _pumpApp(tester);
 
     expect(find.text('Hitydes'), findsOneWidget);
     final localizations = MaterialLocalizations.of(
-      tester.element(find.byKey(const Key('home-week-days'))),
+      tester.element(find.byKey(const Key('home-today'))),
     );
-    expect(find.byKey(const Key('home-week-days')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-day-2026-11-27')), findsOneWidget);
+    expect(find.byKey(const Key('home-week-days')), findsNothing);
+    expect(find.byKey(const Key('home-today')), findsOneWidget);
     expect(
-      find.text(
-        'Activities for ${formatTaskDateLabel(DateTime(2026, 11, 27), localizations)}',
-      ),
+      find.text(formatTaskDateLabel(DateTime.now(), localizations)),
       findsOneWidget,
     );
-    expect(find.text('Today'), findsNothing);
-    expect(find.textContaining('Week of'), findsNothing);
-    expect(find.byKey(const Key('open-date-picker')), findsNothing);
+    expect(find.text("Today's activities"), findsOneWidget);
+    expect(find.text('Coming up'), findsNothing);
     expect(find.byKey(const Key('home-greeting')), findsOneWidget);
     expect(
       find.byWidgetPredicate(
@@ -72,14 +69,14 @@ void main() {
     expect(find.byTooltip('Profile'), findsNothing);
     expect(find.text('Your day is open'), findsOneWidget);
     expect(find.text('Scheduled'), findsOneWidget);
-    expect(find.text('Anytime'), findsOneWidget);
+    expect(find.text('Flexible'), findsOneWidget);
     expect(find.text('Completed'), findsOneWidget);
     expect(find.text('0'), findsNWidgets(3));
     final scheduledCardSize = tester.getSize(
       find.byKey(const ValueKey('overview-scheduled')),
     );
     expect(
-      tester.getSize(find.byKey(const ValueKey('overview-anytime'))),
+      tester.getSize(find.byKey(const ValueKey('overview-flexible'))),
       scheduledCardSize,
     );
     expect(
@@ -174,14 +171,25 @@ void main() {
     expect(theme.snackBarTheme.shape, controlShape);
   });
 
-  testWidgets('Weekly selector changes the selected day and week', (
+  testWidgets('Tasks weekly selector changes the task date and week', (
     tester,
   ) async {
-    await _pumpApp(tester, initialDate: DateTime(2026, 11, 27));
-    final localizations = MaterialLocalizations.of(
-      tester.element(find.byKey(const Key('home-week-days'))),
-    );
-    final selectedDate = DateTime(2026, 11, 27);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final tasks = List.generate(22, (index) {
+      final date = DateTime(today.year, today.month, today.day + index - 7);
+      return TaskItem(
+        id: 'task-${_dateKey(date)}',
+        title: 'Scheduled ${_dateKey(date)}',
+        scheduledAt: date.add(const Duration(hours: 10)),
+      );
+    });
+    await _pumpApp(tester, initialTasks: tasks);
+    await tester.tap(find.byKey(const ValueKey('nav-tasks')));
+    await tester.pumpAndSettle();
+    final selector = find.byKey(const Key('tasks-week-days'));
+    final localizations = MaterialLocalizations.of(tester.element(selector));
+    final selectedDate = today;
     final firstWeekday = localizations.firstDayOfWeekIndex == 0
         ? DateTime.sunday
         : localizations.firstDayOfWeekIndex;
@@ -192,38 +200,38 @@ void main() {
       selectedDate.day - startOffset,
     );
 
-    expect(find.byTooltip('Choose a date'), findsNothing);
-    expect(find.byTooltip('Previous week'), findsNothing);
-    expect(find.byTooltip('Next week'), findsNothing);
-    expect(find.byType(DatePickerDialog), findsNothing);
-    expect(find.textContaining('Week of'), findsNothing);
-
-    await tester.tap(find.byKey(ValueKey('home-day-${_dateKey(weekStart)}')));
+    final selectedOffset = (selectedDate.weekday - firstWeekday + 7) % 7;
+    final targetDate = weekStart.add(Duration(days: (selectedOffset + 1) % 7));
+    await tester.tap(find.byKey(ValueKey('tasks-day-${_dateKey(targetDate)}')));
     await tester.pump();
     expect(
-      find.text(
-        'Activities for ${formatTaskDateLabel(weekStart, localizations)}',
-      ),
+      find.text(formatTaskDateLabel(targetDate, localizations)),
+      findsOneWidget,
+    );
+    expect(find.text('Scheduled ${_dateKey(targetDate)}'), findsOneWidget);
+
+    await tester.fling(selector, const Offset(-240, 0), 900);
+    await tester.pumpAndSettle();
+    final nextSelectedDate = targetDate.add(const Duration(days: 7));
+    expect(
+      find.byKey(ValueKey('tasks-day-${_dateKey(nextSelectedDate)}')),
+      findsOneWidget,
+    );
+    expect(
+      find.text(formatTaskDateLabel(nextSelectedDate, localizations)),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Scheduled ${_dateKey(nextSelectedDate)}'),
       findsOneWidget,
     );
 
-    await tester.fling(
-      find.byKey(const Key('home-week-days')),
-      const Offset(-240, 0),
-      900,
-    );
+    await tester.tap(find.byKey(const Key('open-task-calendar')));
     await tester.pumpAndSettle();
-    final nextWeekStart = weekStart.add(const Duration(days: 7));
-    expect(
-      find.byKey(ValueKey('home-day-${_dateKey(nextWeekStart)}')),
-      findsOneWidget,
+    final calendarScreen = tester.widget<TaskCalendarScreen>(
+      find.byType(TaskCalendarScreen),
     );
-    expect(
-      find.text(
-        'Activities for ${formatTaskDateLabel(nextWeekStart, localizations)}',
-      ),
-      findsOneWidget,
-    );
+    expect(calendarScreen.date, _dateKey(nextSelectedDate));
   });
 
   testWidgets('Primary destinations navigate and Goals groups Systems', (
@@ -376,7 +384,7 @@ void main() {
   testWidgets('Tasks starts empty and can capture and complete a task', (
     tester,
   ) async {
-    await _pumpApp(tester, initialDate: DateTime(2026, 11, 27));
+    await _pumpApp(tester);
 
     await tester.tap(find.byKey(const ValueKey('nav-tasks')));
     await tester.pumpAndSettle();
@@ -384,7 +392,7 @@ void main() {
     expect(find.text('No tasks for this date'), findsOneWidget);
     expect(find.text('Plan weekly meals'), findsNothing);
 
-    await tester.tap(find.byKey(const Key('add-task-fab')));
+    await tester.tap(find.text('Create a task'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('new-task-title')),
@@ -402,7 +410,7 @@ void main() {
     expect(find.text('Plan weekly meals'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey('overview-anytime')),
+        of: find.byKey(const ValueKey('overview-flexible')),
         matching: find.text('1'),
       ),
       findsOneWidget,
@@ -472,35 +480,198 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Completed: Water plants'), findsOneWidget);
     expect(find.text('Water plants'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('overview-completed')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(find.text('Completed: Water plants'), findsNothing);
     expect(find.text('Water plants'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('overview-completed')),
+        matching: find.text('0'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Home completion count and link are scoped to Today', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    await _pumpApp(
+      tester,
+      initialTasks: [
+        TaskItem(
+          id: 'completed-today',
+          title: 'Finished today',
+          isCompleted: true,
+          completedAt: now,
+        ),
+        TaskItem(
+          id: 'completed-yesterday',
+          title: 'Finished yesterday',
+          isCompleted: true,
+          completedAt: yesterday.add(const Duration(hours: 16)),
+        ),
+      ],
+    );
+
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('overview-completed')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('overview-completed')));
+    await tester.pumpAndSettle();
+    expect(find.text('Finished today'), findsOneWidget);
+    expect(find.text('Finished yesterday'), findsNothing);
+    expect(find.byKey(const Key('show-all-completed-tasks')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('show-all-completed-tasks')));
+    await tester.pumpAndSettle();
+    expect(find.text('Finished today'), findsOneWidget);
+    expect(find.text('Finished yesterday'), findsOneWidget);
+  });
+
+  test('Completion timestamps are recorded once and cleared on undo', () {
+    final completedAt = DateTime(2026, 12, 16, 11);
+    final task = const TaskItem(id: 'daily-task', title: 'Daily task');
+    final completed = task.withCompletion(true, completedAt: completedAt);
+
+    expect(completed.completedAt, completedAt);
+    expect(
+      completed
+          .withCompletion(
+            true,
+            completedAt: completedAt.add(const Duration(minutes: 1)),
+          )
+          .completedAt,
+      completedAt,
+    );
+    expect(completed.withCompletion(false).completedAt, isNull);
+  });
+
+  testWidgets('Home previews upcoming tasks and events in date order', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime at(int daysFromToday, int hour) =>
+        DateTime(today.year, today.month, today.day + daysFromToday, hour);
+    final tomorrow = DateTime(today.year, today.month, today.day + 1);
+    final nextDay = DateTime(today.year, today.month, today.day + 2);
+
+    await _pumpApp(
+      tester,
+      size: const Size(390, 1200),
+      initialTasks: [
+        TaskItem(
+          id: 'upcoming-task',
+          title: 'Prepare notes',
+          scheduledAt: at(1, 9),
+        ),
+        TaskItem(
+          id: 'upcoming-task-fourth',
+          title: 'Review outline',
+          scheduledAt: at(2, 14),
+        ),
+        TaskItem(
+          id: 'outside-window-task',
+          title: 'Next month task',
+          scheduledAt: at(8, 10),
+        ),
+        TaskItem(
+          id: 'completed-future-task',
+          title: 'Completed future task',
+          scheduledAt: at(1, 8),
+          isCompleted: true,
+          completedAt: now,
+        ),
+      ],
+      initialEvents: [
+        CalendarEvent(
+          id: 'upcoming-event',
+          title: 'Planning session',
+          startAt: at(1, 10),
+          endAt: at(1, 11),
+        ),
+        CalendarEvent(
+          id: 'all-day-event',
+          title: 'Family day',
+          startAt: nextDay,
+          endAt: nextDay.add(const Duration(days: 1)),
+          isAllDay: true,
+        ),
+        CalendarEvent(
+          id: 'upcoming-event-fourth',
+          title: 'Team check-in',
+          startAt: at(3, 9),
+          endAt: at(3, 10),
+        ),
+      ],
+    );
+
+    expect(find.text('Coming up'), findsOneWidget);
+    expect(find.text('Prepare notes'), findsOneWidget);
+    expect(find.text('Planning session'), findsOneWidget);
+    expect(find.text('Family day'), findsOneWidget);
+    expect(find.textContaining('All day'), findsOneWidget);
+    expect(find.text('Review outline'), findsNothing);
+    expect(find.text('Team check-in'), findsNothing);
+    expect(find.text('Next month task'), findsNothing);
+    expect(find.text('Completed future task'), findsNothing);
+
+    final upcomingEvent = find.byKey(
+      const ValueKey('upcoming-event-upcoming-event'),
+    );
+    await tester.tap(upcomingEvent);
+    await tester.pumpAndSettle();
+    final calendarScreen = tester.widget<TaskCalendarScreen>(
+      find.byType(TaskCalendarScreen),
+    );
+    expect(calendarScreen.date, _dateKey(tomorrow));
   });
 
   testWidgets('Tasks date label uses a short weekday and month', (
     tester,
   ) async {
-    await _pumpApp(tester, initialDate: DateTime(2026, 10, 24));
+    await _pumpApp(tester);
 
     await tester.tap(find.byKey(const ValueKey('overview-scheduled')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Saturday, Oct 24'), findsOneWidget);
-    expect(find.textContaining('2026'), findsNothing);
+    final localizations = MaterialLocalizations.of(
+      tester.element(find.byKey(const Key('tasks-week-days'))),
+    );
+    expect(
+      find.text(formatTaskDateLabel(DateTime.now(), localizations)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Calendar creates tasks and events in Syncfusion views', (
     tester,
   ) async {
-    await _pumpApp(tester, initialDate: DateTime(2026, 11, 27));
+    await _pumpApp(tester);
 
     await tester.tap(find.byKey(const ValueKey('nav-tasks')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('task-syncfusion-calendar')), findsNothing);
     expect(find.byKey(const Key('task-search')), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.text('Create a task'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('open-task-calendar')));
     await tester.pumpAndSettle();
@@ -509,9 +680,9 @@ void main() {
     expect(find.byType(SfCalendar), findsOneWidget);
     expect(find.byKey(const Key('app-bottom-navigation')), findsNothing);
     expect(
-      Theme.of(
-        tester.element(find.byTooltip('Back to tasks')),
-      ).appBarTheme.titleTextStyle,
+      Theme.of(tester.element(find.byTooltip('Back to tasks')))
+          .appBarTheme
+          .titleTextStyle,
       AppTypography.pageTitle,
     );
     _expectFlatHeaderAction(tester, find.byTooltip('Back to tasks'));
@@ -612,7 +783,6 @@ void main() {
     await _pumpApp(
       tester,
       size: const Size(320, 760),
-      initialDate: selectedDay,
       initialEvents: [calendarEvent, secondEvent, thirdEvent],
       initialTasks: [
         scheduledTask,
@@ -709,7 +879,6 @@ void main() {
     final selectedDay = DateTime(now.year, now.month, now.day);
     await _pumpApp(
       tester,
-      initialDate: selectedDay,
       initialTasks: [
         TaskItem(
           id: 'calendar-task',
@@ -1000,7 +1169,6 @@ void main() {
 Future<void> _pumpApp(
   WidgetTester tester, {
   Size size = const Size(390, 844),
-  DateTime? initialDate,
   List<TaskItem>? initialTasks,
   List<CalendarEvent>? initialEvents,
 }) async {
@@ -1012,10 +1180,6 @@ Future<void> _pumpApp(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        if (initialDate != null)
-          selectedHomeDateProvider.overrideWith(
-            () => _FixedSelectedHomeDateNotifier(initialDate),
-          ),
         if (initialTasks != null)
           tasksProvider.overrideWith(() => _FixedTasksController(initialTasks)),
         if (initialEvents != null)
@@ -1065,16 +1229,6 @@ String _dateKey(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-'
     '${date.month.toString().padLeft(2, '0')}-'
     '${date.day.toString().padLeft(2, '0')}';
-
-class _FixedSelectedHomeDateNotifier extends SelectedHomeDateNotifier {
-  _FixedSelectedHomeDateNotifier(this.initialDate);
-
-  final DateTime initialDate;
-
-  @override
-  DateTime build() =>
-      DateTime(initialDate.year, initialDate.month, initialDate.day);
-}
 
 class _FixedCalendarEventsController extends CalendarEventsController {
   _FixedCalendarEventsController(this.initialEvents);

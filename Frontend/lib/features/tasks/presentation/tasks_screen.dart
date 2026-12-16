@@ -7,14 +7,16 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_empty_state_illustration.dart';
 import 'task_date_format.dart';
+import 'task_week_date_selector.dart';
 import 'task_completion_feedback.dart';
 import 'tasks_controller.dart';
 
 class TasksScreen extends ConsumerStatefulWidget {
-  const TasksScreen({this.filter, this.date, super.key});
+  const TasksScreen({this.filter, this.date, this.completedOn, super.key});
 
   final String? filter;
   final String? date;
+  final String? completedOn;
 
   @override
   ConsumerState<TasksScreen> createState() => _TasksScreenState();
@@ -23,6 +25,7 @@ class TasksScreen extends ConsumerStatefulWidget {
 class _TasksScreenState extends ConsumerState<TasksScreen> {
   late TaskFilter _filter;
   late DateTime _selectedDate;
+  DateTime? _completedOn;
   _TaskSort _sort = _TaskSort.time;
   String _searchQuery = '';
   final _searchController = TextEditingController();
@@ -31,15 +34,25 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   void initState() {
     super.initState();
     _filter = TaskFilter.fromQuery(widget.filter);
-    _selectedDate = _parseDate(widget.date) ?? _dateOnly(DateTime.now());
+    _completedOn = parseTaskDate(widget.completedOn);
+    _selectedDate =
+        parseTaskDate(widget.date) ??
+        _completedOn ??
+        taskDateOnly(DateTime.now());
   }
 
   @override
   void didUpdateWidget(covariant TasksScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.filter != widget.filter || oldWidget.date != widget.date) {
+    if (oldWidget.filter != widget.filter ||
+        oldWidget.date != widget.date ||
+        oldWidget.completedOn != widget.completedOn) {
       _filter = TaskFilter.fromQuery(widget.filter);
-      _selectedDate = _parseDate(widget.date) ?? _dateOnly(DateTime.now());
+      _completedOn = parseTaskDate(widget.completedOn);
+      _selectedDate =
+          parseTaskDate(widget.date) ??
+          _completedOn ??
+          taskDateOnly(DateTime.now());
     }
   }
 
@@ -71,8 +84,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       _filter = task?.isCompleted == true
           ? TaskFilter.completed
           : TaskFilter.all;
+      _completedOn = null;
       if (draft.scheduledAt != null) {
-        _selectedDate = _dateOnly(draft.scheduledAt!);
+        _selectedDate = taskDateOnly(draft.scheduledAt!);
       }
     });
     _syncRoute();
@@ -102,12 +116,37 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   }
 
   void _selectFilter(TaskFilter filter) {
-    setState(() => _filter = filter);
+    setState(() {
+      _filter = filter;
+      if (filter != TaskFilter.completed) _completedOn = null;
+    });
+    _syncRoute();
+  }
+
+  void _selectDate(DateTime date) {
+    setState(() {
+      _selectedDate = taskDateOnly(date);
+      if (_completedOn != null) _completedOn = _selectedDate;
+    });
+    _syncRoute();
+  }
+
+  void _shiftWeek(int direction) {
+    _selectDate(_selectedDate.add(Duration(days: direction * 7)));
+  }
+
+  void _showAllCompleted() {
+    setState(() => _completedOn = null);
     _syncRoute();
   }
 
   void _syncRoute() {
-    context.go('/tasks?filter=${_filter.name}&date=${_dateKey(_selectedDate)}');
+    final completedDate = _completedOn == null
+        ? ''
+        : '&completedOn=${taskDateKey(_completedOn!)}';
+    context.go(
+      '/tasks?filter=${_filter.name}&date=${taskDateKey(_selectedDate)}$completedDate',
+    );
   }
 
   @override
@@ -155,10 +194,16 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
               children: [
                 _TasksHeader(
                   onCalendar: () => context.push(
-                    '/tasks/calendar?date=${_dateKey(_selectedDate)}',
+                    '/tasks/calendar?date=${taskDateKey(_selectedDate)}',
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
+                TaskWeekDateSelector(
+                  selectedDate: _selectedDate,
+                  onDateSelected: _selectDate,
+                  onWeekShift: _shiftWeek,
+                ),
+                const SizedBox(height: AppSpacing.md),
                 _TaskSearchField(
                   controller: _searchController,
                   hasQuery: _searchQuery.isNotEmpty,
@@ -178,6 +223,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                   tasks: matchingTasks,
                   filter: _filter,
                   selectedDate: _selectedDate,
+                  completedOn: _completedOn,
                   onEdit: _editTask,
                   onDelete: _deleteTask,
                   searchQuery: _searchQuery,
@@ -185,6 +231,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                   hasAnyTasks: tasks.isNotEmpty,
                   onCreateTask: () => _editTask(),
                   onViewActiveTasks: () => _selectFilter(TaskFilter.all),
+                  onShowAllCompleted: _showAllCompleted,
                   onCompletionChanged: (task, value) =>
                       setTaskCompletionWithUndo(
                         context: context,
@@ -217,13 +264,17 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         TaskFilter.all =>
           !task.isCompleted &&
               (task.scheduledAt == null ||
-                  _isSameDay(task.scheduledAt!, _selectedDate)),
+                  isSameTaskDate(task.scheduledAt!, _selectedDate)),
         TaskFilter.scheduled =>
           !task.isCompleted &&
               task.scheduledAt != null &&
-              _isSameDay(task.scheduledAt!, _selectedDate),
+              isSameTaskDate(task.scheduledAt!, _selectedDate),
         TaskFilter.anytime => !task.isCompleted && task.scheduledAt == null,
-        TaskFilter.completed => task.isCompleted,
+        TaskFilter.completed =>
+          task.isCompleted &&
+              (_completedOn == null ||
+                  (task.completedAt != null &&
+                      isSameTaskDate(task.completedAt!, _completedOn!))),
       };
     }).toList();
 
@@ -248,14 +299,22 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         .where(
           (task) =>
               task.scheduledAt != null &&
-              _isSameDay(task.scheduledAt!, _selectedDate),
+              isSameTaskDate(task.scheduledAt!, _selectedDate),
         )
         .length;
     return {
       TaskFilter.all: anytime + scheduled,
       TaskFilter.scheduled: scheduled,
       TaskFilter.anytime: anytime,
-      TaskFilter.completed: tasks.where((task) => task.isCompleted).length,
+      TaskFilter.completed: tasks
+          .where(
+            (task) =>
+                task.isCompleted &&
+                (_completedOn == null ||
+                    (task.completedAt != null &&
+                        isSameTaskDate(task.completedAt!, _completedOn!))),
+          )
+          .length,
     };
   }
 }
@@ -486,6 +545,7 @@ class _TaskListPanel extends StatelessWidget {
     required this.tasks,
     required this.filter,
     required this.selectedDate,
+    required this.completedOn,
     required this.onEdit,
     required this.onDelete,
     required this.searchQuery,
@@ -493,12 +553,14 @@ class _TaskListPanel extends StatelessWidget {
     required this.hasAnyTasks,
     required this.onCreateTask,
     required this.onViewActiveTasks,
+    required this.onShowAllCompleted,
     required this.onCompletionChanged,
   });
 
   final List<TaskItem> tasks;
   final TaskFilter filter;
   final DateTime selectedDate;
+  final DateTime? completedOn;
   final ValueChanged<TaskItem> onEdit;
   final ValueChanged<TaskItem> onDelete;
   final String searchQuery;
@@ -506,6 +568,7 @@ class _TaskListPanel extends StatelessWidget {
   final bool hasAnyTasks;
   final VoidCallback onCreateTask;
   final VoidCallback onViewActiveTasks;
+  final VoidCallback onShowAllCompleted;
   final void Function(TaskItem, bool) onCompletionChanged;
 
   @override
@@ -515,7 +578,10 @@ class _TaskListPanel extends StatelessWidget {
       TaskFilter.all ||
       TaskFilter.scheduled => formatTaskDateLabel(selectedDate, localizations),
       TaskFilter.anytime => 'Anytime tasks',
-      TaskFilter.completed => 'Completed tasks',
+      TaskFilter.completed =>
+        completedOn == null
+            ? 'Completed tasks'
+            : 'Completed on ${formatTaskDateLabel(completedOn!, localizations)}',
     };
 
     return Column(
@@ -528,10 +594,20 @@ class _TaskListPanel extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
+        if (filter == TaskFilter.completed && completedOn != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              key: const Key('show-all-completed-tasks'),
+              onPressed: onShowAllCompleted,
+              child: const Text('Show all completed'),
+            ),
+          ),
         const SizedBox(height: AppSpacing.md),
         if (tasks.isEmpty)
           _TasksEmptyState(
             filter: filter,
+            completedOn: completedOn,
             searchQuery: searchQuery,
             onClearSearch: onClearSearch,
             hasAnyTasks: hasAnyTasks,
@@ -589,7 +665,7 @@ class _TaskRow extends StatelessWidget {
     final localizations = MaterialLocalizations.of(context);
     final scheduleLabel = scheduledAt == null
         ? 'Unscheduled'
-        : _isSameDay(scheduledAt, selectedDate)
+        : isSameTaskDate(scheduledAt, selectedDate)
         ? localizations.formatTimeOfDay(TimeOfDay.fromDateTime(scheduledAt))
         : '${localizations.formatMediumDate(scheduledAt)} · '
               '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(scheduledAt))}';
@@ -726,6 +802,7 @@ class _TaskScheduleBadge extends StatelessWidget {
 class _TasksEmptyState extends StatelessWidget {
   const _TasksEmptyState({
     required this.filter,
+    required this.completedOn,
     required this.searchQuery,
     required this.onClearSearch,
     required this.hasAnyTasks,
@@ -734,6 +811,7 @@ class _TasksEmptyState extends StatelessWidget {
   });
 
   final TaskFilter filter;
+  final DateTime? completedOn;
   final String searchQuery;
   final VoidCallback onClearSearch;
   final bool hasAnyTasks;
@@ -762,10 +840,16 @@ class _TasksEmptyState extends StatelessWidget {
               'No flexible tasks',
               'Tasks without a scheduled time will appear here.',
             ),
-            TaskFilter.completed => (
-              'No completed tasks yet',
-              'Completed tasks will be collected here.',
-            ),
+            TaskFilter.completed =>
+              completedOn == null
+                  ? (
+                      'No completed tasks yet',
+                      'Completed tasks will be collected here.',
+                    )
+                  : (
+                      'Nothing completed on this date',
+                      'Tasks completed on this date will appear here.',
+                    ),
           };
 
     AppEmptyStateAction? action;
@@ -979,20 +1063,3 @@ String _sortLabel(_TaskSort sort) => switch (sort) {
   _TaskSort.time => 'Time',
   _TaskSort.name => 'Name',
 };
-
-bool _isSameDay(DateTime first, DateTime second) =>
-    first.year == second.year &&
-    first.month == second.month &&
-    first.day == second.day;
-
-DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
-
-DateTime? _parseDate(String? value) {
-  final parsed = value == null ? null : DateTime.tryParse(value);
-  return parsed == null ? null : _dateOnly(parsed);
-}
-
-String _dateKey(DateTime date) =>
-    '${date.year.toString().padLeft(4, '0')}-'
-    '${date.month.toString().padLeft(2, '0')}-'
-    '${date.day.toString().padLeft(2, '0')}';

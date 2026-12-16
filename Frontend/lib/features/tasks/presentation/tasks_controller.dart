@@ -27,6 +27,7 @@ class TaskItem {
     this.scheduledAt,
     this.durationMinutes = defaultDurationMinutes,
     this.isCompleted = false,
+    this.completedAt,
   });
 
   final String id;
@@ -34,6 +35,7 @@ class TaskItem {
   final DateTime? scheduledAt;
   final int durationMinutes;
   final bool isCompleted;
+  final DateTime? completedAt;
 
   TaskItem copyWith({
     required String title,
@@ -45,14 +47,18 @@ class TaskItem {
     scheduledAt: scheduledAt,
     durationMinutes: durationMinutes ?? this.durationMinutes,
     isCompleted: isCompleted,
+    completedAt: completedAt,
   );
 
-  TaskItem withCompletion(bool value) => TaskItem(
+  TaskItem withCompletion(bool value, {DateTime? completedAt}) => TaskItem(
     id: id,
     title: title,
     scheduledAt: scheduledAt,
     durationMinutes: durationMinutes,
     isCompleted: value,
+    completedAt: value
+        ? (isCompleted ? this.completedAt : completedAt ?? DateTime.now())
+        : null,
   );
 }
 
@@ -121,10 +127,13 @@ class TasksController extends Notifier<List<TaskItem>> {
     ];
   }
 
-  void setCompleted(String id, bool value) {
+  void setCompleted(String id, bool value, {DateTime? completedAt}) {
     state = [
       for (final task in state)
-        if (task.id == id) task.withCompletion(value) else task,
+        if (task.id == id)
+          task.withCompletion(value, completedAt: completedAt)
+        else
+          task,
     ];
   }
 

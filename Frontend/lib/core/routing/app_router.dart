@@ -36,6 +36,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => TasksScreen(
                   filter: state.uri.queryParameters['filter'],
                   date: state.uri.queryParameters['date'],
+                  completedOn: state.uri.queryParameters['completedOn'],
                 ),
               ),
             ],
