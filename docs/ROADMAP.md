@@ -27,7 +27,7 @@ Work in small steps and verify each process before connecting them.
 **Completion:** The backend starts locally, reports readiness against its configured development infrastructure, and the Flutter app can reach its health endpoint. Do not add unused feature modules or future domain tables in this milestone.
 
 ## Milestone 1 — Pre-account onboarding and identity
-- Show new users a short welcome, guided basic-context flow, and editable value preview before account creation. Keep every answer optional, including date of birth.
+- Show new users a short welcome, four basic onboarding questions, optional first-goal setup, and an editable value preview before account creation. Keep answers optional, including date of birth.
 - Let returning users bypass onboarding and sign in directly.
 - Integrate Supabase Auth for registration, sign-in, session restoration, and sign-out.
 - Associate the authenticated identity with the application profile and account boundary.
@@ -36,10 +36,10 @@ Work in small steps and verify each process before connecting them.
 - Before adding protected endpoints, record in DECISIONS.md how FastAPI verifies Supabase access tokens and how database access controls are enforced, including the role of PostgreSQL row-level security.
 - Enforce ownership in application services; derive the acting user from the verified identity rather than client-supplied ownership fields.
 
-**Completion:** A new user can move through the guided basic onboarding with or without sharing answers, review the value preview, create and verify an account, and reach Home. A returning user can sign in directly. Requests cannot read or change another account's records.
+**Completion:** A new user can move through the basic questions, create a first-goal draft or defer it, review the answers, create and verify an account, and reach Home with the goal when one was provided. A returning user can sign in directly. Requests cannot read or change another account's records.
 
 ## Milestone 2 — Goal understanding
-- Keep detailed, adaptive investigation separate from basic onboarding and make starting a goal optional.
+- Keep detailed, adaptive goal investigation separate from the optional first-goal prompt in onboarding. A goal may begin with a rough outcome and become more specific over time.
 - When the goal workflow exists, investigate the desired change, previous attempts, obstacles, constraints, and preferences as relevant to that goal.
 - Confirm the user's understanding before any system proposal. Do not require every question for every goal.
 

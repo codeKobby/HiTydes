@@ -22,6 +22,59 @@ abstract final class AppTheme {
         ),
     scaffoldBackgroundColor: AppColors.background,
     dividerColor: AppColors.border,
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 3,
+      shadowColor: AppColors.shadow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.feature),
+      ),
+      headerBackgroundColor: AppColors.primarySubtle,
+      headerForegroundColor: AppColors.textPrimary,
+      headerHeadlineStyle: AppTypography.sectionHeading,
+      headerHelpStyle: const TextStyle(color: AppColors.textSecondary),
+      weekdayStyle: const TextStyle(
+        color: AppColors.textSecondary,
+        fontWeight: FontWeight.w600,
+      ),
+      dayForegroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return AppColors.surface;
+        if (states.contains(WidgetState.disabled)) return AppColors.disabled;
+        return AppColors.textPrimary;
+      }),
+      dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return AppColors.primary;
+        return null;
+      }),
+      dayShape: const WidgetStatePropertyAll(CircleBorder()),
+      todayForegroundColor: const WidgetStatePropertyAll(AppColors.primary),
+      todayBorder: const BorderSide(color: AppColors.primary),
+      yearForegroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return AppColors.surface;
+        if (states.contains(WidgetState.disabled)) return AppColors.disabled;
+        return AppColors.textPrimary;
+      }),
+      yearBackgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return AppColors.primary;
+        return null;
+      }),
+      yearShape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.control),
+        ),
+      ),
+      cancelButtonStyle: TextButton.styleFrom(
+        foregroundColor: AppColors.textSecondary,
+        minimumSize: const Size(64, 44),
+        shape: _buttonShape,
+      ),
+      confirmButtonStyle: TextButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        minimumSize: const Size(64, 44),
+        shape: _buttonShape,
+      ),
+    ),
     cardTheme: CardThemeData(
       color: AppColors.surface,
       elevation: 1,

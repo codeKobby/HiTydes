@@ -8,6 +8,7 @@ import '../../features/auth/presentation/auth_entry_screens.dart';
 import '../../features/auth/presentation/email_code_screen.dart';
 import '../../features/auth/presentation/password_recovery_screens.dart';
 import '../../features/onboarding/presentation/onboarding_preview_screen.dart';
+import '../../features/onboarding/presentation/onboarding_goal_screens.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/onboarding/presentation/onboarding_welcome_screen.dart';
 import '../widgets/app_empty_state_illustration.dart';
@@ -73,6 +74,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           initialStep:
               int.tryParse(state.uri.queryParameters['step'] ?? '') ?? 0,
         ),
+      ),
+      GoRoute(
+        path: '/onboarding/goal-intro',
+        name: 'onboarding-goal-intro',
+        builder: (context, state) => const OnboardingGoalIntroScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding/goal',
+        name: 'onboarding-goal',
+        builder: (context, state) => const OnboardingGoalSetupScreen(),
       ),
       GoRoute(
         path: '/onboarding/preview',

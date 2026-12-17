@@ -7,12 +7,13 @@ import 'package:hitydes/core/theme/app_tokens.dart';
 import 'package:hitydes/core/theme/app_theme.dart';
 import 'package:hitydes/features/auth/auth_state.dart';
 import 'package:hitydes/features/auth/presentation/auth_entry_screens.dart';
+import 'package:hitydes/features/goals/presentation/goals_controller.dart';
 import 'package:hitydes/features/onboarding/domain/onboarding_draft.dart';
 
 void main() {
   testWidgets('sign-up form fits a compact mobile viewport', (tester) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = const Size(320, 640);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -24,8 +25,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+    final authHeader = find.byKey(const Key('auth-page-header'));
+    expect(authHeader, findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(2));
     expect(find.byType(EditableText), findsNWidgets(2));
+
+    final headerTop = tester.getTopLeft(authHeader).dy;
+    final scrollable = find
+        .descendant(
+          of: find.byType(SingleChildScrollView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.drag(scrollable, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(
+      tester.state<ScrollableState>(scrollable).position.pixels,
+      greaterThan(0),
+    );
+    expect(tester.getTopLeft(authHeader).dy, headerTop);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('welcome intro leads into onboarding with sign-in hierarchy', (
@@ -52,18 +71,21 @@ void main() {
     await tester.tap(find.byKey(const Key('welcome-continue')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Your age'), findsOneWidget);
-    expect(find.text('Step 1 of 6'), findsOneWidget);
+    expect(find.text('When were you born?'), findsOneWidget);
+    expect(find.text('Step 1 of 7'), findsOneWidget);
     expect(find.text('Already have an account?'), findsNothing);
     expect(find.byKey(const Key('onboarding-skip')), findsNothing);
     expect(
-      find.text('Helps us tailor guidance to your life stage.'),
+      find.text(
+        'Your date of birth can help tailor guidance to your life stage. This is optional.',
+      ),
       findsOneWidget,
     );
     final progress = tester.widget<LinearProgressIndicator>(
       find.byKey(const Key('onboarding-progress')),
     );
-    expect(progress.value, closeTo(1 / 6, 0.001));
+    expect(progress.value, closeTo(1 / 7, 0.001));
+    expect(progress.minHeight, 8);
     expect(tester.takeException(), isNull);
   });
 
@@ -76,7 +98,102 @@ void main() {
 
     await tester.tap(find.byKey(const Key('welcome-continue')));
     await tester.pumpAndSettle();
-    expect(find.text('Your age'), findsOneWidget);
+    expect(find.text('When were you born?'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('birth date picker opens on the year view with app styling', (
+    tester,
+  ) async {
+    await _pumpFreshApp(tester);
+    await tester.tap(find.byKey(const Key('welcome-continue')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('onboarding-date-of-birth')));
+    await tester.pumpAndSettle();
+
+    final pickerFinder = find.byType(DatePickerDialog);
+    expect(pickerFinder, findsOneWidget);
+    final picker = tester.widget<DatePickerDialog>(pickerFinder);
+    expect(picker.initialCalendarMode, DatePickerMode.year);
+    expect(
+      Theme.of(tester.element(pickerFinder))
+          .datePickerTheme
+          .headerBackgroundColor,
+      AppColors.primarySubtle,
+    );
+    expect(find.text('Use date'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('selection tiles stay in place and Other opens a description', (
+    tester,
+  ) async {
+    final container = await _pumpFreshApp(tester);
+    await tester.tap(find.byKey(const Key('welcome-continue')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('onboarding-continue')));
+    await tester.pumpAndSettle();
+
+    final employedTile = find.byKey(
+      const Key('onboarding-situations-option-0'),
+    );
+    final before = tester.getRect(employedTile);
+    await tester.tap(employedTile);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(employedTile), before);
+
+    await tester.tap(find.byKey(const Key('onboarding-situations-option-5')));
+    await tester.pumpAndSettle();
+    final situationField = find.byKey(const Key('onboarding-other-situation'));
+    expect(situationField, findsOneWidget);
+    await tester.tap(find.byKey(const Key('onboarding-continue')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Add a description, or remove “Other” to continue.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(situationField, 'Taking time between jobs');
+    await tester.tap(find.byKey(const Key('onboarding-continue')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const Key('onboarding-responsibilities-option-5')),
+    );
+    await tester.pumpAndSettle();
+    final responsibilityField = find.byKey(
+      const Key('onboarding-other-responsibility'),
+    );
+    expect(responsibilityField, findsOneWidget);
+    await tester.enterText(responsibilityField, 'Volunteering');
+    expect(
+      container.read(onboardingDraftProvider).otherResponsibility,
+      'Volunteering',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('first goal setup can be deferred', (tester) async {
+    final container = await _pumpFreshApp(tester);
+    await tester.tap(find.byKey(const Key('welcome-continue')));
+    await tester.pumpAndSettle();
+
+    for (var step = 0; step < 4; step++) {
+      await tester.tap(find.byKey(const Key('onboarding-continue')));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const Key('onboarding-goal-defer')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('A better approach starts with your real life.'),
+      findsOneWidget,
+    );
+    expect(find.text('Your first goal'), findsNothing);
+    expect(
+      find.byKey(const Key('onboarding-add-goal-from-preview')),
+      findsOneWidget,
+    );
+    expect(container.read(onboardingDraftProvider).firstGoal, isNull);
     expect(tester.takeException(), isNull);
   });
 
@@ -108,16 +225,31 @@ void main() {
     container.read(onboardingDraftProvider.notifier).toggleInterest('Health');
     await tester.pumpAndSettle();
 
-    for (var step = 0; step < 5; step++) {
+    for (var step = 0; step < 4; step++) {
       await tester.tap(find.byKey(const Key('onboarding-continue')));
       await tester.pumpAndSettle();
     }
+    expect(find.text('Let’s start with a goal.'), findsOneWidget);
+    expect(find.text('Step 5 of 7'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('onboarding-goal-start')));
+    await tester.pumpAndSettle();
+    expect(find.text('What would you like to work toward?'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('onboarding-goal-outcome')),
+      'Make more time for reading',
+    );
+    await tester.enterText(
+      find.byKey(const Key('onboarding-goal-reason')),
+      'I want to keep learning',
+    );
+    await tester.tap(find.byKey(const Key('onboarding-goal-save')));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(
       find.text('A better approach starts with your real life.'),
       findsOneWidget,
     );
-    expect(find.text('Step 6 of 6'), findsOneWidget);
+    expect(find.text('Step 7 of 7'), findsOneWidget);
     expect(find.text('Already have an account?'), findsNothing);
     expect(find.byKey(const Key('onboarding-skip')), findsNothing);
     expect(
@@ -130,6 +262,7 @@ void main() {
     );
     expect(find.text('Work'), findsOneWidget);
     expect(find.text('Health'), findsOneWidget);
+    expect(find.text('Make more time for reading'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('onboarding-create-account')));
     await tester.pumpAndSettle();
@@ -172,6 +305,15 @@ void main() {
       container.read(savedInitialContextProvider)?.interests,
       contains('Health'),
     );
+    expect(container.read(goalsProvider), hasLength(1));
+    expect(
+      container.read(goalsProvider).single.outcome,
+      'Make more time for reading',
+    );
+    expect(
+      container.read(goalsProvider).single.reason,
+      'I want to keep learning',
+    );
     expect(container.read(onboardingDraftProvider).hasAnswers, isFalse);
   });
 
@@ -198,6 +340,7 @@ void main() {
 
     expect(find.byKey(const Key('home-greeting')), findsOneWidget);
     expect(container.read(savedInitialContextProvider), isNull);
+    expect(container.read(goalsProvider), isEmpty);
     expect(container.read(onboardingDraftProvider).hasAnswers, isFalse);
   });
 
@@ -222,6 +365,7 @@ void main() {
         'google.preview@hitydes.local',
       );
       expect(container.read(savedInitialContextProvider), isNull);
+      expect(container.read(goalsProvider), isEmpty);
       expect(container.read(onboardingDraftProvider).hasAnswers, isFalse);
     },
   );

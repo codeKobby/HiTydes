@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:iconify_flutter_plus/iconify_flutter_plus.dart';
-import 'package:iconify_flutter_plus/icons/ant_design.dart';
+import 'package:iconify_flutter_plus/icons/fa6_brands.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
@@ -22,20 +22,20 @@ class AuthPageScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: (constraints.maxHeight - AppSpacing.xl * 2)
-                    .clamp(0, double.infinity)
-                    .toDouble(),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.xl,
+                AppSpacing.xl,
+                0,
               ),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                    key: const Key('auth-page-header'),
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(title, style: AppTypography.pageTitle),
@@ -47,24 +47,40 @@ class AuthPageScaffold extends StatelessWidget {
                           height: 1.45,
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xl),
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.xl),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          border: Border.all(color: AppColors.border),
-                          borderRadius: BorderRadius.circular(AppRadii.surface),
-                        ),
-                        child: content,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      const AuthPreviewNotice(),
                     ],
                   ),
                 ),
               ),
             ),
-          ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(AppSpacing.xl),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            border: Border.all(color: AppColors.border),
+                            borderRadius: BorderRadius.circular(
+                              AppRadii.surface,
+                            ),
+                          ),
+                          child: content,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        const AuthPreviewNotice(),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -207,26 +223,34 @@ class AuthProviderButtons extends StatelessWidget {
         OutlinedButton.icon(
           key: const Key('auth-apple'),
           onPressed: busy ? null : () => onSelected(SocialAuthProvider.apple),
-          icon: const Iconify(AntDesign.apple, size: 20),
+          icon: const Iconify(
+            Fa6Brands.apple,
+            size: 20,
+            color: AppColors.textPrimary,
+          ),
           label: const Text('Continue with Apple'),
           style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.textPrimary,
+            foregroundColor: AppColors.primary,
             backgroundColor: AppColors.surface,
             side: const BorderSide(color: AppColors.border),
-            minimumSize: const Size.fromHeight(50),
+            minimumSize: const Size.fromHeight(44),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
         OutlinedButton.icon(
           key: const Key('auth-google'),
           onPressed: busy ? null : () => onSelected(SocialAuthProvider.google),
-          icon: const Iconify(AntDesign.google_outlined, size: 20),
+          icon: const Iconify(
+            Fa6Brands.google,
+            size: 20,
+            color: AppColors.textPrimary,
+          ),
           label: const Text('Continue with Google'),
           style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.textPrimary,
+            foregroundColor: AppColors.primary,
             backgroundColor: AppColors.surface,
             side: const BorderSide(color: AppColors.border),
-            minimumSize: const Size.fromHeight(50),
+            minimumSize: const Size.fromHeight(44),
           ),
         ),
       ],

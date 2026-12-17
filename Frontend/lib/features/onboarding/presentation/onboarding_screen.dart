@@ -5,10 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/icons/app_icon.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../domain/onboarding_draft.dart';
-import '../../auth/presentation/auth_widgets.dart';
+import 'onboarding_step_scaffold.dart';
 
-const _questionCount = 5;
-const _onboardingStepCount = _questionCount + 1;
+const _questionCount = 4;
+const _onboardingStepCount = 7;
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({this.initialStep = 0, super.key});
@@ -21,26 +21,52 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   late int _step;
-  late final TextEditingController _contextController;
+  late final TextEditingController _otherSituationController;
+  late final TextEditingController _otherResponsibilityController;
+  var _showOtherError = false;
 
   @override
   void initState() {
     super.initState();
     _step = widget.initialStep.clamp(0, _questionCount - 1);
-    _contextController = TextEditingController();
+    final draft = ref.read(onboardingDraftProvider);
+    _otherSituationController = TextEditingController(
+      text: draft.otherCurrentSituation,
+    );
+    _otherResponsibilityController = TextEditingController(
+      text: draft.otherResponsibility,
+    );
   }
 
   @override
   void dispose() {
-    _contextController.dispose();
+    _otherSituationController.dispose();
+    _otherResponsibilityController.dispose();
     super.dispose();
   }
 
   void _continue() {
+    final draft = ref.read(onboardingDraftProvider);
+    final missingSituation =
+        _step == 1 &&
+        draft.currentSituations.contains('Other') &&
+        draft.otherCurrentSituation.trim().isEmpty;
+    final missingResponsibility =
+        _step == 2 &&
+        draft.responsibilities.contains('Other') &&
+        draft.otherResponsibility.trim().isEmpty;
+    if (missingSituation || missingResponsibility) {
+      setState(() => _showOtherError = true);
+      return;
+    }
+
     if (_step == _questionCount - 1) {
-      context.go('/onboarding/preview');
+      context.go('/onboarding/goal-intro');
     } else {
-      setState(() => _step++);
+      setState(() {
+        _showOtherError = false;
+        _step++;
+      });
     }
   }
 
@@ -48,119 +74,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (_step == 0) {
       context.go('/welcome');
     } else {
-      setState(() => _step--);
+      setState(() {
+        _showOtherError = false;
+        _step--;
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final draft = ref.watch(onboardingDraftProvider);
-    final progress = (_step + 1) / _onboardingStepCount;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.xs,
-                AppSpacing.md,
-                0,
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        key: const Key('onboarding-back'),
-                        tooltip: _step == 0
-                            ? 'Back to welcome'
-                            : 'Previous question',
-                        onPressed: _back,
-                        icon: const AppIcon(AppIcons.back),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                AppRadii.feature,
-                              ),
-                              child: LinearProgressIndicator(
-                                key: const Key('onboarding-progress'),
-                                value: progress,
-                                minHeight: 4,
-                                backgroundColor: AppColors.border,
-                                valueColor: const AlwaysStoppedAnimation(
-                                  AppColors.primary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                'Step ${_step + 1} of $_onboardingStepCount',
-                                key: const Key('onboarding-step-label'),
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: AppColors.textSecondary),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.xl,
-                  AppSpacing.xxl,
-                  AppSpacing.xl,
-                  AppSpacing.xl,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: _buildQuestion(context, draft),
-                ),
-              ),
-            ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.xl,
-                  AppSpacing.sm,
-                  AppSpacing.xl,
-                  AppSpacing.md,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      FilledButton(
-                        key: const Key('onboarding-continue'),
-                        onPressed: _continue,
-                        child: Text(
-                          _step == _questionCount - 1
-                              ? 'See your preview'
-                              : 'Continue',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return OnboardingStepScaffold(
+      step: _step + 1,
+      stepCount: _onboardingStepCount,
+      onBack: _back,
+      backTooltip: _step == 0 ? 'Back to welcome' : 'Previous question',
+      body: _buildQuestion(context, draft),
+      continueLabel: const Text('Continue'),
+      onContinue: _continue,
     );
   }
 
@@ -181,10 +113,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             'Other',
           ],
           selected: draft.currentSituations,
-          onSelected: ref
-              .read(onboardingDraftProvider.notifier)
-              .toggleCurrentSituation,
           keyName: 'onboarding-situations',
+          onSelected: (option) {
+            final removingOther =
+                option == 'Other' && draft.currentSituations.contains('Other');
+            if (removingOther) _otherSituationController.clear();
+            setState(() => _showOtherError = false);
+            ref
+                .read(onboardingDraftProvider.notifier)
+                .toggleCurrentSituation(option);
+          },
+          otherController: _otherSituationController,
+          otherFieldKey: const Key('onboarding-other-situation'),
+          otherLabel: 'Describe your situation',
+          otherHint: 'For example, a life situation not listed above',
+          otherError: _showOtherError,
+          onOtherChanged: ref
+              .read(onboardingDraftProvider.notifier)
+              .setOtherCurrentSituation,
         );
       case 2:
         return _multiSelectQuestion(
@@ -200,15 +146,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             'Other',
           ],
           selected: draft.responsibilities,
-          onSelected: ref
-              .read(onboardingDraftProvider.notifier)
-              .toggleResponsibility,
           keyName: 'onboarding-responsibilities',
+          onSelected: (option) {
+            final removingOther =
+                option == 'Other' && draft.responsibilities.contains('Other');
+            if (removingOther) _otherResponsibilityController.clear();
+            setState(() => _showOtherError = false);
+            ref
+                .read(onboardingDraftProvider.notifier)
+                .toggleResponsibility(option);
+          },
+          otherController: _otherResponsibilityController,
+          otherFieldKey: const Key('onboarding-other-responsibility'),
+          otherLabel: 'Describe this responsibility',
+          otherHint: 'For example, a commitment not listed above',
+          otherError: _showOtherError,
+          onOtherChanged: ref
+              .read(onboardingDraftProvider.notifier)
+              .setOtherResponsibility,
         );
-      case 3:
+      default:
         return _multiSelectQuestion(
           title: 'Which areas matter to you right now?',
-          supportingText: 'There’s no need to set a goal for every area.',
+          supportingText: 'There is no need to set a goal for every area.',
           options: const [
             'Health',
             'Career',
@@ -217,46 +177,63 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             'Personal growth',
           ],
           selected: draft.interests,
-          onSelected: ref.read(onboardingDraftProvider.notifier).toggleInterest,
           keyName: 'onboarding-interests',
+          onSelected: ref.read(onboardingDraftProvider.notifier).toggleInterest,
         );
-      default:
-        return _additionalContextQuestion(context, draft);
     }
   }
 
   Widget _dateOfBirthQuestion(BuildContext context, OnboardingDraft draft) {
     final date = draft.dateOfBirth;
     final label = date == null
-        ? 'Add date of birth'
+        ? 'Choose a date'
         : MaterialLocalizations.of(context).formatMediumDate(date);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Your age', style: AppTypography.pageTitle),
+        Text('When were you born?', style: AppTypography.pageTitle),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Helps us tailor guidance to your life stage.',
+          'Your date of birth can help tailor guidance to your life stage. This is optional.',
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: AppColors.textSecondary, height: 1.45),
         ),
         const SizedBox(height: AppSpacing.xl),
-        OutlinedButton.icon(
+        OutlinedButton(
           key: const Key('onboarding-date-of-birth'),
           onPressed: () => _pickDate(context),
-          icon: const AppIcon(AppIcons.calendar, size: 20),
-          label: Text(label),
           style: OutlinedButton.styleFrom(
-            foregroundColor: date == null
-                ? AppColors.textSecondary
-                : AppColors.textPrimary,
+            foregroundColor: AppColors.textPrimary,
             alignment: Alignment.centerLeft,
-            minimumSize: const Size.fromHeight(56),
+            minimumSize: const Size.fromHeight(68),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             side: const BorderSide(color: AppColors.border),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadii.input),
+              borderRadius: BorderRadius.circular(AppRadii.control),
             ),
+          ),
+          child: Row(
+            children: [
+              const AppIcon(AppIcons.calendar, size: 22),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Date of birth',
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: AppColors.textSecondary),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(label, style: Theme.of(context).textTheme.bodyMedium),
+                  ],
+                ),
+              ),
+              const AppIcon(AppIcons.chevronRight, size: 18),
+            ],
           ),
         ),
         if (date != null)
@@ -270,19 +247,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               child: const Text('Clear date of birth'),
             ),
           ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Optional. Saved to your account only after signup.',
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: AppColors.textSecondary, height: 1.4),
-        ),
       ],
     );
   }
 
   Future<void> _pickDate(BuildContext context) async {
     final current = ref.read(onboardingDraftProvider).dateOfBirth;
-    final today = DateTime.now();
+    final today = DateUtils.dateOnly(DateTime.now());
     final initial =
         current ?? DateTime(today.year - 25, today.month, today.day);
     final selected = await showDatePicker(
@@ -290,7 +261,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       initialDate: initial.isAfter(today) ? today : initial,
       firstDate: DateTime(1900),
       lastDate: today,
-      helpText: 'Select your date of birth',
+      initialDatePickerMode: DatePickerMode.year,
+      helpText: 'Choose your date of birth',
+      confirmText: 'Use date',
     );
     if (selected != null) {
       ref.read(onboardingDraftProvider.notifier).setDateOfBirth(selected);
@@ -304,7 +277,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     required Set<String> selected,
     required ValueChanged<String> onSelected,
     required String keyName,
+    TextEditingController? otherController,
+    Key? otherFieldKey,
+    String? otherLabel,
+    String? otherHint,
+    bool otherError = false,
+    ValueChanged<String>? onOtherChanged,
   }) {
+    final showsOther = selected.contains('Other') && otherController != null;
+
     return Column(
       key: Key(keyName),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -317,75 +298,137 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ?.copyWith(color: AppColors.textSecondary, height: 1.45),
         ),
         const SizedBox(height: AppSpacing.xl),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            for (final option in options)
-              FilterChip(
-                label: Text(option),
-                selected: selected.contains(option),
-                onSelected: (_) => onSelected(option),
-                selectedColor: AppColors.primarySubtle,
-                checkmarkColor: AppColors.primary,
-                side: BorderSide(
-                  color: selected.contains(option)
-                      ? AppColors.primary
-                      : AppColors.border,
-                ),
-                labelStyle: TextStyle(
-                  color: selected.contains(option)
-                      ? AppColors.primary
-                      : AppColors.textPrimary,
-                  fontWeight: selected.contains(option)
-                      ? FontWeight.w600
-                      : FontWeight.w500,
-                ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 480 ? 3 : 2;
+            return GridView.builder(
+              key: Key('$keyName-grid'),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: options.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                mainAxisExtent: 76,
+                crossAxisSpacing: AppSpacing.sm,
+                mainAxisSpacing: AppSpacing.sm,
               ),
-          ],
+              itemBuilder: (context, index) {
+                final option = options[index];
+                final isSelected = selected.contains(option);
+                return _OnboardingOptionTile(
+                  key: Key('$keyName-option-$index'),
+                  label: option,
+                  selected: isSelected,
+                  onTap: () => onSelected(option),
+                );
+              },
+            );
+          },
         ),
+        if (showsOther) ...[
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            key: otherFieldKey,
+            controller: otherController,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            onChanged: (value) {
+              onOtherChanged?.call(value);
+              if (value.trim().isNotEmpty && otherError) {
+                setState(() => _showOtherError = false);
+              }
+            },
+            decoration: InputDecoration(
+              labelText: otherLabel,
+              hintText: otherHint,
+              errorText: otherError
+                  ? 'Add a description, or remove “Other” to continue.'
+                  : null,
+            ),
+          ),
+        ],
       ],
     );
   }
+}
 
-  Widget _additionalContextQuestion(
-    BuildContext context,
-    OnboardingDraft draft,
-  ) {
-    if (_contextController.text != draft.additionalContext) {
-      _contextController.text = draft.additionalContext;
-      _contextController.selection = TextSelection.collapsed(
-        offset: _contextController.text.length,
-      );
-    }
+class _OnboardingOptionTile extends StatelessWidget {
+  const _OnboardingOptionTile({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Anything else you’d like us to know?',
-          style: AppTypography.pageTitle,
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = selected ? AppColors.primary : AppColors.border;
+
+    return Semantics(
+      button: true,
+      label: label,
+      toggled: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadii.surface),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.primarySubtle : AppColors.surface,
+              border: Border.all(color: borderColor),
+              borderRadius: BorderRadius.circular(AppRadii.surface),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: selected
+                          ? AppColors.primary
+                          : AppColors.textPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: selected ? AppColors.primary : AppColors.surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selected ? AppColors.primary : AppColors.border,
+                    ),
+                  ),
+                  child: selected
+                      ? const Icon(
+                          Icons.check,
+                          size: 16,
+                          color: AppColors.surface,
+                        )
+                      : null,
+                ),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Share only what feels useful. You can leave this blank.',
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: AppColors.textSecondary, height: 1.45),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        AuthTextField(
-          key: const Key('onboarding-additional-context'),
-          controller: _contextController,
-          label: 'Your context',
-          hintText: 'For example, a circumstance your plans should consider',
-          textInputAction: TextInputAction.newline,
-          maxLength: 500,
-          maxLines: 5,
-          onChanged: ref
-              .read(onboardingDraftProvider.notifier)
-              .setAdditionalContext,
-        ),
-      ],
+      ),
     );
   }
 }
